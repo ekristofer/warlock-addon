@@ -94,6 +94,7 @@ local function setAttrs(b, plan)
     b:SetAttribute("type1", plan.type)
     b:SetAttribute("spell1", plan.spell)
     b:SetAttribute("item1", plan.item)
+    b.soulstoneUse = plan.stone == "soulstone" and plan.macrotext ~= nil
     b:SetAttribute("macrotext", plan.macrotext)
     b:SetAttribute("macrotext1", plan.macrotext)
     b:SetAttribute("helpbutton1", plan.spell and "spell1" or nil)
@@ -105,9 +106,13 @@ Rows.TEMPLATE = "SecureUnitButtonTemplate"
 Rows.SetAttrs = setAttrs
 
 -- The secure cast button every spell button is made with, the gem's included: same template, same clicks.
+-- PostClick only notes a Soulstone use (b.soulstoneUse, set with the plan): the click itself stays the game's.
 function Rows.NewSecureButton(parent, name)
     local b = CreateFrame("Button", name, parent, Rows.TEMPLATE)
     b:RegisterForClicks("AnyUp")
+    b:SetScript("PostClick", function(self, button)
+        if button == "LeftButton" and self.soulstoneUse and SK.Soulstone then SK.Soulstone.Clicked() end
+    end)
     return b
 end
 
@@ -476,8 +481,14 @@ function SK.BuildRows()
 end
 
 -- Called by the shared, bundled bag handler (Core/Core.lua): a Healthstone made or used changes the plan.
+-- In combat only the counts and looks are redrawn: the buttons can't change then, so the plans are not even
+-- re-checked (that asks the spellbook and the bags many times a second, and any answer may be hidden in combat).
 function Rows.BagsChanged()
     if not built then return end
+    if InCombatLockdown() then
+        pending = true
+        return Rows.Refresh()
+    end
     if dirty() then Rows.Apply() else Rows.Refresh() end
 end
 
@@ -487,7 +498,7 @@ for _, ev in ipairs({ "SPELLS_CHANGED", "UNIT_AURA", "UNIT_PET", "PLAYER_REGEN_E
     "SPELL_UPDATE_USABLE" }) do
     events:RegisterEvent(ev)
 end
-events:SetScript("OnEvent", function(_, event, unit)
+local function onEvent(event, unit)
     if not built then return end
     if event == "PLAYER_REGEN_ENABLED" then
         -- Also redraw: buffs, the pet and usability could not be read in combat.
@@ -496,9 +507,17 @@ events:SetScript("OnEvent", function(_, event, unit)
     end
     if (event == "UNIT_AURA" or event == "UNIT_PET") and unit ~= "player" then return end
     if event == "SPELLS_CHANGED" then Compat.ForgetSpellBook() end
+    -- In combat: redraw only, and re-check the plans when combat ends (see Rows.BagsChanged).
+    if InCombatLockdown() then
+        if event == "SPELLS_CHANGED" then pending = true end
+        return Rows.Refresh()
+    end
     if event == "SPELLS_CHANGED" or dirty() then
         Rows.Apply()
     else
         Rows.Refresh()
     end
+end
+events:SetScript("OnEvent", function(_, event, unit)
+    SK.Safe("the spell buttons (" .. event .. ")", onEvent, event, unit)
 end)

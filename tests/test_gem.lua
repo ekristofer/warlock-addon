@@ -119,9 +119,9 @@ test("changing the stone in combat waits until combat ends", function()
     eq(SK.gem:GetAttribute("spell2"), "Create Healthstone", "changed when combat ends")
 end)
 
-test("the gem has no Lua click handlers, and right-click no longer opens the settings", function()
+test("the gem has no Lua OnClick, and right-click no longer opens the settings", function()
     eq(SK.gem.scripts.OnClick, nil, "a Lua OnClick on a secure button is what the rows do not have")
-    eq(SK.gem.scripts.PostClick, nil)
+    -- A PostClick is allowed (it runs after the game's click); it only notes a Soulstone use.
     Mock.Click(SK.gem, "RightButton")
     check(not (SK.window and SK.window:IsShown()), "settings stay closed")
 end)

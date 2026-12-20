@@ -222,7 +222,9 @@ Minimap = newObject("Frame", "Minimap")
 
 function IsShiftKeyDown() return Mock.shift == true end
 function MouseIsOver(f) return Mock.mouseOver ~= nil and Mock.mouseOver == f end
-function SendChatMessage(text, channel) Mock.sent[#Mock.sent + 1] = { text = text, channel = channel } end
+function SendChatMessage(text, channel)
+    if Mock.chatBlocked then error("SendChatMessage(): blocked while tainted by 'Shardkeeper'") end
+    Mock.sent[#Mock.sent + 1] = { text = text, channel = channel } end
 
 -- Tooltips do nothing here: the gem and the minimap button call them on hover.
 GameTooltip = {}
@@ -325,6 +327,8 @@ function Mock.Reset()
     Mock.deleted = 0
     Mock.protectedWrites = 0
     Mock.targetName = nil -- name of the target, for UnitName("target")
+    Mock.targetFriendly, Mock.targetDead = true, false -- the target, for the Soulstone macro's [@target,help,nodead]
+    Mock.chatBlocked = false -- true: SendChatMessage raises, as the game may in combat
     Mock.spells = {}   -- spell ID -> the name the game gives it, for spells the character knows
     Mock.auras = {}    -- names of the player's buffs, in order
     Mock.pet = nil     -- creature family of the active pet, or nil
@@ -344,7 +348,12 @@ end
 ---------------------------------------------------------------------------
 -- Spells, auras, pet and item counts (the rows read these)
 ---------------------------------------------------------------------------
-function UnitExists(unit) return unit == "pet" and Mock.pet ~= nil end
+function UnitExists(unit)
+    if unit == "target" then return Mock.targetName ~= nil end
+    return unit == "pet" and Mock.pet ~= nil
+end
+function UnitIsFriend(_, unit) if unit == "target" then return Mock.targetName ~= nil and Mock.targetFriendly end end
+function UnitIsDeadOrGhost(unit) if unit == "target" then return Mock.targetDead end return false end
 function UnitCreatureFamily(unit) if unit == "pet" then return Mock.Maybe(Mock.pet) end end
 
 -- The game functions the addon reads through Shardkeeper's Compat layer come in shapes. WoW Forever has

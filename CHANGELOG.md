@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-beta6
+
+Combat
+- The spell buttons no longer check themselves over and over in combat. They can't change then anyway, so they now catch up once when combat ends. That removes the last place where a hidden combat value could start another flood of errors.
+- A Soulstone you use in combat from the gem or the Utility button is now tracked. The game hides which spell you cast then, so Shardkeeper counts it as used when the stone leaves your bags within 10 seconds of your click, on the target you had at the click.
+- If the game refuses the "Soulstoned <name>" chat line, the line is printed to you instead of raising an error.
+- The summon queue shows no zone for someone when the game hides it, instead of raising an error.
+- As a safety net, an error caused by something else the game blocks now shows one chat line per session ("Please report this line") instead of hundreds of error pop-ups, and Shardkeeper carries on.
+
+Development
+- New `tests/test_combat.lua` (11 tests); 232 tests in total. The test client can now refuse chat lines, and it knows whether your target is friendly or dead. A small unused item-count helper was removed.
+
 ## 1.0.0-beta5
 
 Fixes

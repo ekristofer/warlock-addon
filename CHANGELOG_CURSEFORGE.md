@@ -1,5 +1,11 @@
 # Shardkeeper
 
+## 1.0.0-beta6
+
+**Fixed**
+- More combat safety: buttons catch up after combat, hidden zones and chat refusals no longer raise errors, and any other blocked call shows one line instead of an error flood.
+- A Soulstone used in combat is now tracked on the gem.
+
 ## 1.0.0-beta5
 
 **New**

@@ -68,8 +68,11 @@ end
 function Shards.Walk(fn, api, onBag)
     api = api or C_Container
     for _, bag in ipairs(Shards.Bags()) do
-        local numSlots = api.GetContainerNumSlots(bag) or 0
+        -- A size or bag type the game hides (secret) counts as an empty bag and no soul bag.
+        local numSlots = api.GetContainerNumSlots(bag)
+        if SK.Compat.Secret(numSlots) or type(numSlots) ~= "number" then numSlots = 0 end
         local _, family = api.GetContainerNumFreeSlots(bag)
+        if SK.Compat.Secret(family) then family = nil end
         if onBag then onBag(bag, numSlots, family) end
         local bagged = Shards.IsBagged(bag, family)
         for slot = 1, numSlots do
