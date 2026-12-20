@@ -32,7 +32,7 @@ local function newObject(otype, name, parent)
     return o
 end
 
--- Secure frames (SecureActionButtonTemplate) may not be changed in combat: the game blocks those calls, so
+-- Secure frames (SecureActionButtonTemplate, SecureUnitButtonTemplate) may not be changed in combat: the game blocks those calls, so
 -- the mock counts them in Mock.protectedWrites and the tests check that none happened.
 local function guard(self)
     if Mock.inCombat and type(self.template) == "string" and self.template:find("Secure") then

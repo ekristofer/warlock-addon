@@ -1,5 +1,5 @@
 -- The three foldable spell rows to the right of the orb: Buffs, Demons and Utility. Each row starts with a
--- category button that folds it. Spell buttons are secure (SecureActionButtonTemplate), so their
+-- category button that folds it. Spell buttons are secure (SecureUnitButtonTemplate, see below), so their
 -- attributes, layout and shown state change only out of combat: a change made in combat waits for
 -- PLAYER_REGEN_ENABLED. Counts, the armour glow and the demon outline are text and textures and update at once.
 
@@ -48,16 +48,28 @@ local function sig(plan)
     return table.concat({ plan.type or "", plan.spell or "", plan.item or "", plan.type2 or "", plan.spell2 or "" }, "|")
 end
 
+-- Both forms are set: the plain ones (type, spell, item) and the numbered ones for a left click (1) and a
+-- right click (2). On WoW Forever the standard SecureActionButtonTemplate buttons did not cast when clicked
+-- (0.2.0 and 0.2.1, Kristofer's test). A working addon there builds its cast buttons from
+-- SecureUnitButtonTemplate with numbered attributes, and that is what is used here. Unverified until
+-- 0.2.2 is tried in game. helpbutton1 tells the unit button which attribute a left click uses on a friendly
+-- target. Attributes that do not apply are cleared so nothing stale is left when a button changes use.
 local function setAttrs(b, plan)
     b:SetAttribute("type", plan.type)
     b:SetAttribute("spell", plan.spell)
     b:SetAttribute("item", plan.item)
+    b:SetAttribute("type1", plan.type)
+    b:SetAttribute("spell1", plan.spell)
+    b:SetAttribute("item1", plan.item)
+    b:SetAttribute("helpbutton1", plan.spell and "spell1" or nil)
     b:SetAttribute("type2", plan.type2)
     b:SetAttribute("spell2", plan.spell2)
 end
 
+Rows.TEMPLATE = "SecureUnitButtonTemplate"
+
 local function makeButton(parent, name, item)
-    local b = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+    local b = CreateFrame("Button", name, parent, Rows.TEMPLATE)
     b:SetSize(BTN, BTN)
     b:RegisterForClicks("AnyUp")
     b.item = item

@@ -28,6 +28,7 @@ Every test file runs in its own fresh Lua state, and the runner exits with 1 if 
 | `test_orb.lua` | The orb's numbers, red count, Delete button, click, combat, moving, `/sk` |
 | `test_smoke.lua` | The addon loads, defaults, orb built at login |
 | `test_rows.lua` | The spell rows: known spells, name check, armour glow, demon outline, Fel Domination, Healthstone, folding, combat deferral |
+| `test_cast.lua` | What a click on a spell button is set up to do: the unit-button template, numbered left and right click attributes, Healthstone item, clearing, combat |
 | `test_compat.lua` | The compatibility layer: modern, old and bare client shapes, `/sk rows`, and the orb surviving a missing or failing rows file |
 
 ## Writing a test
