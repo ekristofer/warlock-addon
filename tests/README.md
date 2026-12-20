@@ -1,0 +1,42 @@
+# Shardkeeper tests
+
+Automated checks run outside the game. They load a stand-in for the WoW client (`wow_mock.lua`), then the addon's files in TOC order, and drive the addon the way the game would: bag updates, events, clicks, dragging and `/sk`.
+
+These files never ship to players: the release zip only contains the `Shardkeeper` folder.
+
+## Running
+
+Needs Python 3 and [lupa](https://pypi.org/project/lupa/):
+
+```
+pip install lupa
+python3 tests/run_tests.py            # everything
+python3 tests/run_tests.py orb        # only files with "orb" in the name
+python3 tests/run_tests.py -v         # list every passing test too
+```
+
+Every test file runs in its own fresh Lua state, and the runner exits with 1 if anything fails.
+
+## Files
+
+| File | What it covers |
+|---|---|
+| `wow_mock.lua` | The fake client: frames, textures, events (`Mock.Fire`), clicks, drags, bags (`Mock.SetBag`), the cursor, combat |
+| `testlib.lua` | `test`, `check`, `eq`; every test starts from a fresh world (`T.Reset`) |
+| `run_tests.py` | Loads everything and runs the `test_*.lua` files |
+| `test_shards.lua` | Counting shards, the loose-shard limit, the Delete logic (whole stacks, splits, combat, cursor) |
+| `test_orb.lua` | The orb's numbers, red count, Delete button, click, combat, moving, `/sk` |
+| `test_smoke.lua` | The addon loads, defaults, orb built at login |
+
+## Writing a test
+
+```lua
+test("the limit is per loose shard, not per stack", function()
+    Mock.SetBag(0, 0, 16, { { 6265, 3 }, { 6265, 3 } })
+    eq(SK.Shards.Excess(SK.Shards.Scan(C_Container), 4), 2)
+end)
+```
+
+- Bags are set by the test: `Mock.SetBag(bag, family, numSlots, { {itemID, count}, ... })`. Soul bags use `family = SK.Shards.SOUL_BAG_FLAG`.
+- `Mock.inCombat` and `Mock.cursor` set the state; `Mock.deleted` counts what the game deleted.
+- The mock runs Lua 5.4, not the game's Lua 5.1. Keep to what both support.
