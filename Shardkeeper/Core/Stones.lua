@@ -51,7 +51,7 @@ function Stones.Count(key, api)
     if not stone then return 0 end
     api = api or C_Container
     local count = 0
-    for bag = 0, SK.Shards.BagCount() do
+    for _, bag in ipairs(SK.Shards.Bags()) do
         for slot = 1, api.GetContainerNumSlots(bag) or 0 do
             local info = api.GetContainerItemInfo(bag, slot)
             if info and stone.itemSet[info.itemID] then

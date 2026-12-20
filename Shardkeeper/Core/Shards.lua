@@ -48,8 +48,25 @@ function Shards.IsShard(itemID)
     return nameOf(itemID) == SHARD_NAME
 end
 
+-- The reagent bag is bag 5 (as on retail). On WoW Forever the soul bag can sit in it, so shards there count as
+-- bagged: they are never deleted. GUESS on the family: whether a soul bag in that slot has the soul bag flag.
+Shards.REAGENT_BAG = 5
+
 function Shards.BagCount()
     return NUM_BAG_SLOTS or 4
+end
+
+-- Every bag the shards and stones are counted in: the backpack, the bags, and the reagent bag.
+function Shards.Bags()
+    local list = {}
+    for bag = 0, Shards.BagCount() do list[#list + 1] = bag end
+    list[#list + 1] = Shards.REAGENT_BAG
+    return list
+end
+
+-- Whether shards in this bag count as bagged: a soul bag, or the reagent bag.
+function Shards.IsBagged(bag, family)
+    return bag == Shards.REAGENT_BAG or Shards.IsSoulBag(family)
 end
 
 -- Counts shards in the backpack and bags. Returns { total, soul, loose, slots }, where slots lists
@@ -57,10 +74,10 @@ end
 function Shards.Scan(api)
     api = api or C_Container
     local scan = { total = 0, soul = 0, loose = 0, slots = {} }
-    for bag = 0, Shards.BagCount() do
+    for _, bag in ipairs(Shards.Bags()) do
         local numSlots = api.GetContainerNumSlots(bag) or 0
         local _, family = api.GetContainerNumFreeSlots(bag)
-        local inSoulBag = Shards.IsSoulBag(family)
+        local inSoulBag = Shards.IsBagged(bag, family)
         for slot = 1, numSlots do
             local info = api.GetContainerItemInfo(bag, slot)
             if info and Shards.IsShard(Shards.ItemId(info)) then
@@ -84,11 +101,11 @@ function Shards.Report(api)
     api = api or C_Container
     local lines = {}
     local items = 0
-    for bag = 0, Shards.BagCount() do
+    for _, bag in ipairs(Shards.Bags()) do
         local numSlots = api.GetContainerNumSlots(bag) or 0
         local _, family = api.GetContainerNumFreeSlots(bag)
-        lines[#lines + 1] = "bag " .. bag .. ": " .. numSlots .. " slots, family " .. tostring(family)
-            .. (Shards.IsSoulBag(family) and " (soul bag)" or "")
+        local label = bag == Shards.REAGENT_BAG and " (reagent bag)" or (Shards.IsSoulBag(family) and " (soul bag)" or "")
+        lines[#lines + 1] = "bag " .. bag .. ": " .. numSlots .. " slots, family " .. tostring(family) .. label
         for slot = 1, numSlots do
             local info = api.GetContainerItemInfo(bag, slot)
             if info then

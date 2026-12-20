@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.2
+
+Fixes
+- Soul shards in the reagent bag are now counted. On WoW Forever the soul bag can sit in the reagent bag slot, which the shard count did not look at. Shards there count as bagged, so they are never deleted. Healthstones and other stones in that bag are counted too.
+- `/sk shards` lists the reagent bag as well.
+
+Development
+- 4 new tests in `tests/test_shards.lua`; 174 tests in total.
+- Guess, not yet checked in WoW Forever: that the reagent bag is bag 5, and whether a soul bag there carries the soul bag flag. `/sk shards` shows both.
+
 ## 0.5.1
 
 Fixes

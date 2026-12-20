@@ -126,7 +126,7 @@ end
 -- Room for shards in the soul bags, for the ring. Zero when there is no soul bag.
 local function soulCapacity()
     local n = 0
-    for bag = 0, Shards.BagCount() do
+    for _, bag in ipairs(Shards.Bags()) do
         local _, family = C_Container.GetContainerNumFreeSlots(bag)
         if Shards.IsSoulBag(family) then n = n + (C_Container.GetContainerNumSlots(bag) or 0) end
     end
