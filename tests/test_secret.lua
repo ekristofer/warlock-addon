@@ -81,3 +81,21 @@ test("bag updates and the queue's checks in combat raise nothing", function()
     ok, err = pcall(Mock.Flush, SK.Queue and 20 or 0)
     check(ok, tostring(err))
 end)
+
+test("buffs are not looked up in combat (the game refuses aura lookups then)", function()
+    known({ [28176] = "Fel Armor" })
+    Mock.auras = { "Fel Armor" }
+    Mock.Fire("UNIT_AURA", "player")
+    local armour = SK.Rows.rows[1].buttons[1]
+    check(not armour.edge:IsShown(), "armour on: no glow")
+    Mock.inCombat = true
+    local has, why = SK.Compat.HasBuff("Fel Armor")
+    eq(has, nil); eq(why, "secret")
+    local ok, err = pcall(Mock.Fire, "UNIT_AURA", "player")
+    check(ok, tostring(err))
+    check(not armour.edge:IsShown(), "kept while in combat")
+    Mock.inCombat = false
+    Mock.auras = {}
+    Mock.Fire("PLAYER_REGEN_ENABLED")
+    check(armour.edge:IsShown(), "updated when combat ends")
+end)

@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.0.0-beta6
+
+Combat
+- The spell buttons no longer check themselves over and over in combat. They can't change then anyway, so they now catch up once when combat ends. That removes the last place where a hidden combat value could start another flood of errors.
+- A Soulstone you use in combat from the gem or the Utility button is now tracked. The game hides which spell you cast then, so Shardkeeper counts it as used when the stone leaves your bags within 10 seconds of your click, on the target you had at the click.
+- If the game refuses the "Soulstoned <name>" chat line, the line is printed to you instead of raising an error.
+- The summon queue shows no zone for someone when the game hides it, instead of raising an error.
+- As a safety net, an error caused by something else the game blocks now shows one chat line per session ("Please report this line") instead of hundreds of error pop-ups, and Shardkeeper carries on.
+
+Development
+- New `tests/test_combat.lua` (11 tests); 232 tests in total. The test client can now refuse chat lines, and it knows whether your target is friendly or dead. A small unused item-count helper was removed.
+
+## 1.0.0-beta5
+
+Fixes
+- In combat with the Buffs group open, the chat filled with "GetAuraDataByIndex(): Auras cannot be accessed when secret" errors. WoW Forever refuses buff lookups from addons in combat, so Shardkeeper no longer asks then: the armour glow keeps its look during the fight and updates when combat ends.
+- When combat ended, the armour glow, the demon outline and the dimming only caught up at the next buff or bag change. They now update as soon as combat ends.
+
+Utility row
+- Track Demons is back, in the Utility group (shown as Sense Demons on clients that use that name).
+
+Look
+- The three group buttons are now evenly spaced around the orb. Before, the top two sat further apart than the bottom two.
+
+Development
+- 3 new tests; 221 tests in total. The test client now refuses aura lookups in combat with the game's error.
+
+## 1.0.0-beta4
+
+Utility row
+- The stone buttons now use the stone once you have one. Healthstone, Soulstone and the Spellstone/Firestone button: left-click uses the stone from your bags (any rank), or makes one when you have none. Right-click always makes one, as on the stone gem.
+- A Soulstone used from its button goes on your friendly target, or on you when you have none.
+- Each stone button shows how many of its stones you carry, and its tooltip says what each click does.
+- A stone button shows when you carry that stone even if this character can't make one.
+- A stone made or used in combat changes the button when combat ends (the game allows no change in combat); the count updates at once.
+
+Development
+- 5 new tests in `tests/test_rows.lua`; 218 tests in total.
+
 ## 1.0.0-beta3
 
 Fixes

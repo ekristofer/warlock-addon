@@ -1,5 +1,25 @@
 # Shardkeeper
 
+## 1.0.0-beta6
+
+**Fixed**
+- More combat safety: buttons catch up after combat, hidden zones and chat refusals no longer raise errors, and any other blocked call shows one line instead of an error flood.
+- A Soulstone used in combat is now tracked on the gem.
+
+## 1.0.0-beta5
+
+**New**
+- Track Demons in the Utility group.
+
+**Fixed**
+- Error spam in combat with the Buffs group open ("Auras cannot be accessed when secret").
+- Group buttons are evenly spaced around the orb.
+
+## 1.0.0-beta4
+
+**New**
+- Utility stone buttons use your stone when you have one (left-click) and make one with right-click.
+
 ## 1.0.0-beta3
 
 **Fixed**

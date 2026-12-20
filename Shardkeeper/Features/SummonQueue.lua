@@ -94,8 +94,10 @@ function Q.ZoneOf(unit)
     end
     if C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
         local map = C_Map.GetBestMapForUnit(unit)
-        local info = map and C_Map.GetMapInfo(map)
-        if info and not SK.Compat.Secret(info.name) and info.name and info.name ~= "" then return info.name end
+        if SK.Compat.Secret(map) or not map then return nil end -- hidden in combat: no zone shown
+        local info = C_Map.GetMapInfo(map)
+        if SK.Compat.Secret(info) then return nil end
+        if type(info) == "table" and not SK.Compat.Secret(info.name) and info.name and info.name ~= "" then return info.name end
     end
     return nil
 end
@@ -368,11 +370,13 @@ function SK.BuildQueue()
 end
 
 -- Range checks and wait times, every Q.TICK seconds. Started by SK.BuildQueue; each run schedules the next.
+-- The next run is scheduled even when this one fails, so one blocked read does not stop the queue for good.
+local function sweep()
+    Q.Sweep()
+    Q.Refresh()
+end
 tick = function()
-    if frame then
-        Q.Sweep()
-        Q.Refresh()
-    end
+    if frame then SK.Safe("the summon queue", sweep) end
     if C_Timer and C_Timer.After then C_Timer.After(Q.TICK, tick) end
 end
 
@@ -385,7 +389,7 @@ local LISTEN = {
 
 local events = CreateFrame("Frame")
 for _, ev in ipairs(Q.EVENTS) do events:RegisterEvent(ev) end
-events:SetScript("OnEvent", function(_, event, msg, sender)
+local function onEvent(event, msg, sender)
     if not frame then return end
     if event == "PLAYER_REGEN_ENABLED" then
         if pending then Q.Refresh() end
@@ -401,4 +405,7 @@ events:SetScript("OnEvent", function(_, event, msg, sender)
         local word = Q.Keyword(msg)
         if word then Q.Add(sender, word) end
     end
+end
+events:SetScript("OnEvent", function(_, event, msg, sender)
+    SK.Safe("the summon queue (" .. event .. ")", onEvent, event, msg, sender)
 end)

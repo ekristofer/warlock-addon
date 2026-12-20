@@ -39,9 +39,11 @@ end
 -- the older ones are asked too, so a client where one of them is incomplete still finds the spell. False when this
 -- client has no way to ask.
 function Compat.IsSpellKnown(id)
-    if C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id) then return true end
-    if IsSpellKnown and IsSpellKnown(id) then return true end
-    if IsPlayerSpell and IsPlayerSpell(id) then return true end
+    -- Each answer is checked for a hidden (secret) value before it is tested; a hidden answer counts as "no".
+    local function yes(v) return not Secret(v) and v == true end
+    if C_SpellBook and C_SpellBook.IsSpellKnown and yes(C_SpellBook.IsSpellKnown(id)) then return true end
+    if IsSpellKnown and yes(IsSpellKnown(id)) then return true end
+    if IsPlayerSpell and yes(IsPlayerSpell(id)) then return true end
     return false
 end
 
@@ -73,6 +75,7 @@ function Compat.SpellBook()
     local list = {}
     book = list
     local function add(name, id)
+        if Secret(name) or Secret(id) then return end
         if name and id then list[#list + 1] = { name = name, id = id } end
     end
     if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo
@@ -113,10 +116,11 @@ function Compat.SpellIdByName(name)
     local id
     if C_Spell and C_Spell.GetSpellInfo then
         local info = C_Spell.GetSpellInfo(name)
-        id = type(info) == "table" and info.spellID or nil
+        id = (not Secret(info) and type(info) == "table") and info.spellID or nil
     elseif GetSpellInfo then
         id = select(7, GetSpellInfo(name))
     end
+    if Secret(id) then id = nil end
     if id and Compat.IsSpellKnown(id) then return id end
     for _, s in ipairs(Compat.SpellBook()) do
         if s.name == name or Compat.BaseName(s.name) == name then return s.id end
@@ -198,10 +202,15 @@ function Compat.ItemName(id)
 end
 
 -- True or false when the player has a buff with this name; nil when this client has no way to look.
+-- In combat WoW Forever refuses aura lookups from an addon outright ("Auras cannot be accessed when secret while
+-- tainted", Kristofer, 1.0.0-beta4), so nothing is asked then: nil, "secret", and the caller keeps what it showed.
+-- The pcall is a second guard in case the game starts refusing outside combat too.
 function Compat.HasBuff(name)
+    if InCombatLockdown and InCombatLockdown() then return nil, "secret" end
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
         for i = 1, 40 do
-            local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok then return nil, "secret" end
             if Secret(aura) then return nil, "secret" end
             if not aura then return false end
             if Secret(aura.name) then return nil, "secret" end
@@ -219,12 +228,6 @@ function Compat.HasBuff(name)
         return false
     end
     return nil
-end
-
-function Compat.ItemCount(id)
-    if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
-    if GetItemCount then return GetItemCount(id) or 0 end
-    return 0
 end
 
 -- The creature family of the active pet, or nil.
@@ -256,6 +259,5 @@ function Compat.Report()
             "IsUsableSpell"),
         "buffs: " .. pick(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex, "C_UnitAuras.GetAuraDataByIndex",
             UnitBuff, "UnitBuff"),
-        "item counts: " .. pick(C_Item and C_Item.GetItemCount, "C_Item.GetItemCount", GetItemCount, "GetItemCount"),
     }
 end

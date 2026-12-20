@@ -49,15 +49,37 @@ function SK.Print(msg)
     print("|cff9d7bffShardkeeper|r: " .. tostring(msg))
 end
 
--- Says a line in party or raid, when we are in one. Quiet when solo.
+-- The safety net around every event handler: WoW Forever blocks more in combat than we know of, and an error in an
+-- event handler repeats on every event (180 times in one fight). Runs fn(...) protected; on an error it prints one
+-- chat line per place and session and carries on. The tests set SK.strict, so there the error is raised instead.
+SK.safeWarned = {}
+function SK.Safe(where, fn, ...)
+    if SK.strict then return fn(...) end
+    local ok, err = pcall(fn, ...)
+    if not ok and not SK.safeWarned[where] then
+        SK.safeWarned[where] = true
+        SK.Print("something the game blocks stopped " .. where .. (InCombatLockdown() and " in combat" or "")
+            .. ". It tries again on the next update. Please report this line: " .. tostring(err))
+    end
+end
+
+-- Says a line in party or raid, when we are in one. Quiet when solo. The game may refuse an addon's chat line (in
+-- combat on WoW Forever): then the line is printed to you instead. Returns true when it was sent.
 function SK.Chat(text)
     local channel
-    if IsInRaid and IsInRaid() then
+    local raid, group = IsInRaid and IsInRaid(), IsInGroup and IsInGroup()
+    if SK.Compat.Secret(raid) or SK.Compat.Secret(group) then
+        raid, group = false, false
+    end
+    if raid then
         channel = "RAID"
-    elseif IsInGroup and IsInGroup() then
+    elseif group then
         channel = "PARTY"
     end
-    if channel and SendChatMessage then SendChatMessage(text, channel) end
+    if not (channel and SendChatMessage) then return false end
+    if pcall(SendChatMessage, text, channel) then return true end
+    SK.Print(text .. " (the game did not let Shardkeeper say this in chat)")
+    return false
 end
 
 local function copy(value)
@@ -179,6 +201,7 @@ SK.BAG_DELAY = 0.1
 function SK.BagsChanged()
     SK.bagTimer = false
     if SK.Shards and SK.Shards.IsWaiting() then SK.Shards.Confirm(false) end
+    if SK.Soulstone and SK.Soulstone.BagsChanged and SK.Soulstone.BagsChanged() and SK.UpdateGem then SK.UpdateGem() end
     if SK.orb then SK.Refresh() end
     if SK.Rows and SK.Rows.BagsChanged then SK.Rows.BagsChanged() end
 end
@@ -187,7 +210,7 @@ local function bagUpdate()
     if SK.bagTimer then return end
     if C_Timer and C_Timer.After then
         SK.bagTimer = true
-        C_Timer.After(SK.BAG_DELAY, SK.BagsChanged)
+        C_Timer.After(SK.BAG_DELAY, function() SK.Safe("the bag update", SK.BagsChanged) end)
     else
         SK.BagsChanged()
     end
@@ -202,7 +225,7 @@ events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 events:RegisterEvent("SPELLS_CHANGED")
-events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
+local function onEvent(event, arg1, arg3)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         SK.LoadDB()
     elseif event == "PLAYER_LOGIN" then
@@ -224,6 +247,9 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     elseif SK.orb and (event == "PLAYER_REGEN_DISABLED" or event == "SPELLS_CHANGED") then
         SK.Refresh()
     end
+end
+events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
+    SK.Safe("the orb (" .. event .. ")", onEvent, event, arg1, arg3)
 end)
 
 SLASH_SHARDKEEPER1 = "/sk"

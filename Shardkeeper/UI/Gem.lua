@@ -117,6 +117,7 @@ function SK.ApplyGem()
     g:SetAttribute("spell", nil)
     g:SetAttribute("item", nil)
     g:SetAttribute("helpbutton1", nil)
+    g.soulstoneUse = (itemId and key == "soulstone") and true or false
     if itemId and key == "soulstone" then
         -- A macro, so the stone goes on a friendly living target and on yourself otherwise.
         g:SetAttribute("type1", "macro")

@@ -18,6 +18,9 @@ function T.Reset()
     SK.bagTimer, SK.shownPending, SK.resetPending = false, false, false
     if SK.Shards and SK.Shards.ClearWaiting then SK.Shards.ClearWaiting() end
     if SK.Compat and SK.Compat.ForgetSpellBook then SK.Compat.ForgetSpellBook() end
+    SK.strict = true -- the safety net (SK.Safe) re-raises in tests instead of printing
+    SK.safeWarned = {}
+    if SK.Soulstone then SK.Soulstone.pending = nil end
     Mock.Fire("ADDON_LOADED", "Shardkeeper")
     Mock.Fire("PLAYER_LOGIN")
     -- The groups start closed in the game; most tests want the spell buttons shown, so they start open.
