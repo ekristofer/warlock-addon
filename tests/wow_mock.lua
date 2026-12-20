@@ -1,0 +1,198 @@
+-- A small stand-in for the WoW client, enough to load Shardkeeper and drive it from tests.
+-- Frames and textures keep their state in plain fields (text, colour, shown, enabled, points, scripts).
+-- Bags are plain tables set by the tests; the cursor is one stack, as in the game.
+
+-- The game runs Lua 5.1 (global unpack); the tests run Lua 5.4 (table.unpack).
+unpack = unpack or table.unpack
+
+Mock = { frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0 }
+
+NUM_BAG_SLOTS = 4
+SlashCmdList = {}
+
+---------------------------------------------------------------------------
+-- Frames, textures and font strings
+---------------------------------------------------------------------------
+local Obj = {}
+Obj.__index = Obj
+
+local function newObject(otype, name, parent)
+    local o = setmetatable({
+        otype = otype, name = name, parent = parent,
+        shown = true, enabled = true, w = 0, h = 0, text = nil, color = { 1, 1, 1, 1 },
+        points = {}, scripts = {}, events = {}, movable = false, texture = nil,
+    }, Obj)
+    if name then _G[name] = o end
+    if otype ~= "FontString" and otype ~= "Texture" then
+        Mock.frames[#Mock.frames + 1] = o
+    end
+    return o
+end
+
+function Obj:Show() self.shown = true end
+function Obj:Hide() self.shown = false end
+function Obj:SetShown(v) self.shown = v and true or false end
+function Obj:IsShown() return self.shown end
+function Obj:IsVisible() return self.shown end
+function Obj:SetText(t) self.text = t end
+function Obj:GetText() return self.text end
+function Obj:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+function Obj:GetTextColor() return unpack(self.color) end
+function Obj:SetColorTexture(r, g, b, a) self.texture = { r, g, b, a or 1 } end
+function Obj:SetSize(w, h) self.w, self.h = w, h end
+function Obj:GetSize() return self.w, self.h end
+function Obj:SetWidth(w) self.w = w end
+function Obj:SetHeight(h) self.h = h end
+function Obj:SetPoint(...)
+    local args = { ... }
+    if #args == 0 then return end
+    self.points[#self.points + 1] = args
+end
+function Obj:ClearAllPoints() self.points = {} end
+function Obj:SetAllPoints() end
+function Obj:GetPoint(i)
+    local p = self.points[i or 1]
+    if p then return p[1], p[2], p[3], p[4] or 0, p[5] or 0 end
+    return "CENTER", nil, "CENTER", 0, 0
+end
+function Obj:SetScript(ev, fn) self.scripts[ev] = fn end
+function Obj:GetScript(ev) return self.scripts[ev] end
+function Obj:RegisterEvent(ev) self.events[ev] = true end
+function Obj:UnregisterEvent(ev) self.events[ev] = nil end
+function Obj:RegisterForDrag() end
+function Obj:SetMovable(v) self.movable = v and true or false end
+function Obj:IsMovable() return self.movable end
+function Obj:SetClampedToScreen() end
+function Obj:EnableMouse() end
+function Obj:StartMoving() end
+function Obj:StopMovingOrSizing() end
+function Obj:SetEnabled(v) self.enabled = v and true or false end
+function Obj:Enable() self.enabled = true end
+function Obj:Disable() self.enabled = false end
+function Obj:IsEnabled() return self.enabled end
+function Obj:CreateTexture(name, layer)
+    local t = newObject("Texture", nil, self)
+    t.layer = layer
+    return t
+end
+function Obj:CreateFontString(name, layer, template)
+    local fs = newObject("FontString", nil, self)
+    fs.layer, fs.template = layer, template
+    return fs
+end
+
+function CreateFrame(otype, name, parent, template)
+    local f = newObject(otype or "Frame", name, parent)
+    f.template = template
+    return f
+end
+
+UIParent = newObject("Frame", "UIParent")
+
+---------------------------------------------------------------------------
+-- Events and clicks
+---------------------------------------------------------------------------
+-- Calls OnEvent on every frame that registered the event.
+function Mock.Fire(event, ...)
+    for _, f in ipairs({ unpack(Mock.frames) }) do
+        local fn = f.scripts.OnEvent
+        if fn and f.events[event] then fn(f, event, ...) end
+    end
+end
+
+-- A click on a button: does nothing when the button is disabled, as in the game.
+function Mock.Click(btn)
+    if not btn:IsEnabled() then return end
+    local fn = btn.scripts.OnClick
+    if fn then fn(btn, "LeftButton") end
+end
+
+-- A drag that ends with the frame at the given point.
+function Mock.Drag(f, point, relTo, relPoint, x, y)
+    f.points = { { point, relTo, relPoint, x, y } }
+    local fn = f.scripts.OnDragStop
+    if fn then fn(f) end
+end
+
+---------------------------------------------------------------------------
+-- Chat output
+---------------------------------------------------------------------------
+print = function(...)
+    local parts = {}
+    for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+    Mock.prints[#Mock.prints + 1] = table.concat(parts, " ")
+end
+
+---------------------------------------------------------------------------
+-- Bags and the cursor
+---------------------------------------------------------------------------
+-- Sets one bag: its bag family (0 for a normal bag, Shards.SOUL_BAG_FLAG bit for a soul bag), its slot
+-- count and the stacks in order: items = { {itemID, count}, ... } placed in slots 1, 2, ...
+function Mock.SetBag(bag, family, numSlots, items)
+    local slots = {}
+    for i, it in ipairs(items or {}) do
+        slots[i] = { itemID = it[1], stackCount = it[2] }
+    end
+    Mock.bags[bag] = { family = family, numSlots = numSlots, items = slots }
+end
+
+-- Clears the world between tests. Frames are kept: the addon's event frame must keep listening.
+function Mock.Reset()
+    Mock.prints = {}
+    Mock.bags = {}
+    Mock.cursor = nil
+    Mock.inCombat = false
+    Mock.deleted = 0
+end
+
+C_Container = {
+    GetContainerNumSlots = function(bag)
+        local b = Mock.bags[bag]
+        return b and b.numSlots or 0
+    end,
+    GetContainerNumFreeSlots = function(bag)
+        local b = Mock.bags[bag]
+        if not b then return 0, 0 end
+        local used = 0
+        for _ in pairs(b.items) do used = used + 1 end
+        return b.numSlots - used, b.family
+    end,
+    GetContainerItemInfo = function(bag, slot)
+        local b = Mock.bags[bag]
+        local it = b and b.items[slot]
+        if not it then return nil end
+        return { itemID = it.itemID, stackCount = it.stackCount }
+    end,
+    -- Picks up a whole stack onto the cursor (only when the cursor is empty).
+    PickupContainerItem = function(bag, slot)
+        local b = Mock.bags[bag]
+        local it = b and b.items[slot]
+        if not it or Mock.cursor then return end
+        Mock.cursor = { itemID = it.itemID, count = it.stackCount }
+        b.items[slot] = nil
+    end,
+    -- Splits n items off a stack onto the cursor (only when the cursor is empty).
+    SplitContainerItem = function(bag, slot, n)
+        local b = Mock.bags[bag]
+        local it = b and b.items[slot]
+        if not it or Mock.cursor or n <= 0 or n >= it.stackCount then return end
+        Mock.cursor = { itemID = it.itemID, count = n }
+        it.stackCount = it.stackCount - n
+    end,
+}
+
+function GetCursorInfo()
+    if Mock.cursor then return "item", Mock.cursor.itemID end
+    return nil
+end
+
+function ClearCursor() Mock.cursor = nil end
+
+function DeleteCursorItem()
+    if Mock.cursor then
+        Mock.deleted = Mock.deleted + Mock.cursor.count
+        Mock.cursor = nil
+    end
+end
+
+function InCombatLockdown() return Mock.inCombat end

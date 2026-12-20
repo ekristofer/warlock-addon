@@ -1,0 +1,102 @@
+-- Counting soul shards, the loose-shard limit and deleting the extra. No frames: calls the logic directly.
+
+local S = SK.Shards
+
+test("counts total, soul bag and loose shards", function()
+    T.StandardBags()
+    local scan = S.Scan(C_Container)
+    eq(scan.total, 12, "total")
+    eq(scan.soul, 5, "soul bag")
+    eq(scan.loose, 7, "loose")
+    eq(#scan.slots, 2, "two shard stacks")
+end)
+
+test("a normal bag's shards are loose, a soul bag's are not", function()
+    Mock.SetBag(0, 0, 16, { { 6265, 4 } })
+    local scan = S.Scan(C_Container)
+    eq(scan.loose, 4)
+    eq(scan.soul, 0)
+end)
+
+test("other items are not counted", function()
+    Mock.SetBag(0, 0, 16, { { 2589, 20 }, { 6265, 1 } })
+    eq(S.Scan(C_Container).total, 1)
+end)
+
+test("the limit counts loose shards only", function()
+    T.StandardBags()
+    local scan = S.Scan(C_Container)
+    eq(S.Excess(scan, 7), 0, "exactly at the limit")
+    eq(S.Excess(scan, 10), 0, "under the limit")
+    eq(S.Excess(scan, 4), 3, "three over")
+    eq(S.Excess(scan, 0), 7, "limit 0: every loose shard is extra")
+end)
+
+test("the soul bag shards never count against the limit", function()
+    Mock.SetBag(1, S.SOUL_BAG_FLAG, 6, { { 6265, 30 } })
+    local scan = S.Scan(C_Container)
+    eq(scan.soul, 30)
+    eq(S.Excess(scan, 0), 0, "nothing loose, nothing extra")
+end)
+
+test("delete removes exactly the excess, splitting the last stack", function()
+    T.StandardBags()  -- loose: 7 in one stack
+    local deleted, why = S.DeleteExtra(C_Container, 4)
+    eq(why, nil, "no refusal")
+    eq(deleted, 3, "deleted")
+    eq(Mock.deleted, 3, "game saw the delete")
+    local scan = S.Scan(C_Container)
+    eq(scan.loose, 4, "back at the limit")
+    eq(scan.soul, 5, "soul bag untouched")
+end)
+
+test("delete takes whole stacks when they fit, then a split", function()
+    Mock.SetBag(0, 0, 16, { { 6265, 3 }, { 6265, 3 }, { 6265, 3 } })  -- loose 9
+    local deleted = S.DeleteExtra(C_Container, 2)
+    eq(deleted, 7, "deleted")
+    eq(S.Scan(C_Container).loose, 2, "left at the limit")
+    eq(Mock.cursor, nil, "cursor empty afterwards")
+end)
+
+test("delete leaves soul bag shards alone even when loose is over", function()
+    Mock.SetBag(0, 0, 16, { { 6265, 6 } })
+    Mock.SetBag(1, S.SOUL_BAG_FLAG, 6, { { 6265, 9 } })
+    local deleted = S.DeleteExtra(C_Container, 1)
+    eq(deleted, 5)
+    local scan = S.Scan(C_Container)
+    eq(scan.loose, 1)
+    eq(scan.soul, 9, "soul bag count unchanged")
+end)
+
+test("delete does nothing under the limit", function()
+    T.StandardBags()
+    local deleted = S.DeleteExtra(C_Container, 20)
+    eq(deleted, 0)
+    eq(Mock.deleted, 0)
+end)
+
+test("delete refuses in combat", function()
+    T.StandardBags()
+    Mock.inCombat = true
+    local deleted, why = S.DeleteExtra(C_Container, 4)
+    eq(deleted, 0)
+    eq(why, "combat")
+    eq(Mock.deleted, 0, "nothing deleted")
+end)
+
+test("delete refuses while something is on the cursor", function()
+    T.StandardBags()
+    Mock.cursor = { itemID = 2589, count = 1 }
+    local deleted, why = S.DeleteExtra(C_Container, 4)
+    eq(deleted, 0)
+    eq(why, "cursor")
+    eq(Mock.cursor.itemID, 2589, "the item on the cursor is kept")
+end)
+
+test("delete never touches other items", function()
+    Mock.SetBag(0, 0, 16, { { 2589, 10 }, { 6265, 6 } })
+    S.DeleteExtra(C_Container, 0)
+    local info = C_Container.GetContainerItemInfo(0, 1)
+    eq(info.itemID, 2589, "linen still there")
+    eq(info.stackCount, 10, "linen count unchanged")
+end)
