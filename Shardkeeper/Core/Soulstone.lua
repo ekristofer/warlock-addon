@@ -6,10 +6,6 @@ local SK = ns.SK
 local Soulstone = {}
 SK.Soulstone = Soulstone
 
--- GUESSED: the soulstone items the bags can hold (Minor to Major, and two later ranks). Not yet checked in
--- WoW Forever; a wrong ID just means that stone is not counted.
-Soulstone.ITEM_IDS = { [5232] = true, [5233] = true, [5234] = true, [5235] = true, [16895] = true, [16896] = true, [22116] = true }
-
 -- GUESSED: the spell that puts a soulstone on a target, matched by the game's name for the cast spell,
 -- and how long it lasts (30 minutes). Neither is checked in WoW Forever.
 Soulstone.SPELL_NAME = "Soulstone Resurrection"
@@ -20,19 +16,9 @@ function Soulstone.Now()
     return time()
 end
 
--- Counts soulstones in the backpack and bags.
+-- Counts soulstones in the backpack and bags (the item IDs are in Core/Stones.lua).
 function Soulstone.BagCount(api)
-    api = api or C_Container
-    local count = 0
-    for bag = 0, SK.Shards.BagCount() do
-        for slot = 1, api.GetContainerNumSlots(bag) or 0 do
-            local info = api.GetContainerItemInfo(bag, slot)
-            if info and Soulstone.ITEM_IDS[info.itemID] then
-                count = count + (info.stackCount or 1)
-            end
-        end
-    end
-    return count
+    return SK.Stones.Count("soulstone", api)
 end
 
 -- Called for every spell the player finishes casting. Starts the timer when it was a soulstone cast; the

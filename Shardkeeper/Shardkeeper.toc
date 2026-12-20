@@ -11,6 +11,7 @@ Core\Core.lua
 Core\Shards.lua
 Core\Compat.lua
 Core\Spells.lua
+Core\Stones.lua
 Core\Soulstone.lua
 
 # The orb widget and the spell rows

@@ -64,6 +64,7 @@ events:RegisterEvent("BAG_UPDATE")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+events:RegisterEvent("SPELLS_CHANGED")
 events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         SK.LoadDB()
@@ -75,7 +76,7 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- arg1 is the unit, arg3 the spell ID: only our own casts count
         if arg1 == "player" and SK.Soulstone and SK.Soulstone.OnCast(arg3) then SK.UpdateGem() end
-    elseif SK.orb and (event == "BAG_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED") then
+    elseif SK.orb and (event == "BAG_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" or event == "SPELLS_CHANGED") then
         SK.Refresh()
     end
 end)
@@ -106,6 +107,16 @@ function SK.Slash(msg)
             SK.orb:SetPoint("CENTER")
         end
         SK.Print("orb moved back to the centre")
+    elseif cmd == "gem" then
+        local key = arg:lower()
+        if key == "" then
+            SK.Print("the gem tracks " .. SK.Stones.Get(SK.Stones.Choice()).title .. ". Choose: " .. SK.Stones.KeyList())
+        elseif SK.Stones.Get(key) then
+            SK.SetGemStone(key)
+            SK.Print("the gem now tracks " .. SK.Stones.Get(key).title .. ". Left-click creates one.")
+        else
+            SK.Print("usage: /sk gem <" .. SK.Stones.KeyList() .. ">")
+        end
     elseif cmd == "rows" then
         if not SK.Rows then
             SK.Print("the spell rows are not loaded. Quit the game completely and start it again: /reload does not read new files.")
@@ -113,6 +124,6 @@ function SK.Slash(msg)
         end
         for _, line in ipairs(SK.Rows.Report()) do SK.Print(line) end
     else
-        SK.Print("commands: /sk limit <n>, /sk show, /sk hide, /sk reset, /sk rows")
+        SK.Print("commands: /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone>, /sk rows")
     end
 end
