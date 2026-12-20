@@ -28,8 +28,8 @@ Look (follows the design boards in `design/project/`)
 - The summon queue has the board's look: a gold-bronze border, a dark header band with the title in gold, a class-coloured dot on each row, a purple Summon button, a quiet X and a "Clear all" link.
 
 Development
-- New `UI/Style.lua` (colours and drawn shapes; add it to the TOC load order, so restart the game). 8 new tests in `tests/test_style.lua`; 165 tests in total.
-- Group tests are in `tests/test_style.lua`; 165 tests in total.
+- New `UI/Style.lua` (colours and drawn shapes; add it to the TOC load order, so restart the game). 8 new tests in `tests/test_style.lua`; 170 tests in total.
+- Group tests are in `tests/test_style.lua`; 170 tests in total.
 - Guesses, not yet seen in WoW Forever: where the icons sit on the rim (right: 35, 0 and -35 degrees; left: 195, 225 and 255), using a spell's icon for the group, the round mask texture path (`Interface\CharacterFrame\TempPortraitAlphaMask`), the ring's fullness from soul bag slots, and the highlight on hover.
 
 ## 0.5.0
