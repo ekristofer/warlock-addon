@@ -1,4 +1,4 @@
-## Interface: 20505
+## Interface: 16001
 ## Title: Shardkeeper
 ## Notes: Warlock shard orb: soul shard counts, a limit for loose shards and a one-click delete of the extra.
 ## Author: Kristofer
