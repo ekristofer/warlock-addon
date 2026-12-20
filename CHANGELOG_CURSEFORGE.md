@@ -1,0 +1,18 @@
+# Shardkeeper
+
+## 1.0.0
+
+First release on CurseForge.
+
+**New**
+- A soul shard orb: your total shards in the middle, a ring that fills with your soul bag, and the soul bag and loose counts when you hover it.
+- A limit for loose shards. Over it, the count turns red and a Delete button removes the extra, one shard per click. Shards in a soul bag are never touched.
+- A stone gem on the orb: green with the minutes left while your soulstone is on someone, purple when you have one in your bags, grey when you need to make one. Left-click makes one.
+- Buffs, Demons and Utility buttons beside the orb. Click one to open its spells: your best armour (glows when it is missing), every demon you know (the active one outlined, right-click for Fel Domination), Healthstone (count; click makes one or uses it), stones, rituals, Eye of Kilrogg, Banish, Enslave and your mount. Spells you can't cast right now are dimmed.
+- A summon queue: group members who type a keyword such as "123" pop up in a list with their zone and wait time, and one click summons them.
+- A settings window, a minimap button and `/sk`.
+
+**Fixed (since the test builds)**
+- Demon Skin was missing from Buffs.
+- Higher Healthstone ranks were not counted or used.
+- Spells named with their rank, and spells with other IDs on WoW Forever, were hidden.

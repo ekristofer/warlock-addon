@@ -6,6 +6,9 @@ local SK = {}
 ns.SK = SK
 _G.Shardkeeper = SK
 
+-- The addon's icon (the minimap button, the addon list and the addon compartment).
+SK.ICON = "Interface\\AddOns\\Shardkeeper\\Media\\Icon"
+
 -- The settings version. Bump it when a saved setting changes meaning, and add a step to SK.Migrate.
 SK.SETTINGS_VERSION = 1
 
@@ -96,8 +99,13 @@ function SK.SetLimit(n)
     if SK.Refresh then SK.Refresh() end
 end
 
--- Puts the orb back at the centre of the screen. Moving it is deferred in combat (see SK.Slash).
+-- Puts the orb back at the centre of the screen. The orb holds secure buttons, so in combat this waits for
+-- PLAYER_REGEN_ENABLED (see SK.Slash).
 function SK.ResetOrb()
+    if InCombatLockdown() then
+        SK.resetPending = true
+        return
+    end
     SK.resetPending = false
     if not SK.orb then return end
     SK.orb:ClearAllPoints()
@@ -152,6 +160,39 @@ local function buildMinimap()
     if not ok then SK.Print("the minimap button failed to build: " .. tostring(err)) end
 end
 
+-- Shows or hides the orb as saved. The orb holds secure buttons, so the game refuses this in combat: it waits for
+-- PLAYER_REGEN_ENABLED then.
+function SK.ApplyShown()
+    if not SK.orb then return end
+    if InCombatLockdown() then
+        SK.shownPending = true
+        return
+    end
+    SK.shownPending = false
+    SK.orb:SetShown(SK.db.shown)
+end
+
+-- The one bag handler. BAG_UPDATE fires once per bag and often several times in a row (a loot, a delete, a stone
+-- made), so updates are bundled: the first one starts a short timer, and when it runs the bags are read once for the
+-- orb, the gem, the rows and a delete that waits for its confirmation.
+SK.BAG_DELAY = 0.1
+function SK.BagsChanged()
+    SK.bagTimer = false
+    if SK.Shards and SK.Shards.IsWaiting() then SK.Shards.Confirm(false) end
+    if SK.orb then SK.Refresh() end
+    if SK.Rows and SK.Rows.BagsChanged then SK.Rows.BagsChanged() end
+end
+
+local function bagUpdate()
+    if SK.bagTimer then return end
+    if C_Timer and C_Timer.After then
+        SK.bagTimer = true
+        C_Timer.After(SK.BAG_DELAY, SK.BagsChanged)
+    else
+        SK.BagsChanged()
+    end
+end
+
 local events = CreateFrame("Frame")
 SK.frame = events
 events:RegisterEvent("ADDON_LOADED")
@@ -171,13 +212,16 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
         buildQueue()
         buildMinimap()
         SK.Refresh()
+    elseif event == "BAG_UPDATE" then
+        bagUpdate()
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- arg1 is the unit, arg3 the spell ID: only our own casts count
         if arg1 == "player" and SK.Soulstone and SK.Soulstone.OnCast(arg3) then SK.UpdateGem() end
-    elseif event == "PLAYER_REGEN_ENABLED" and SK.resetPending then
-        SK.ResetOrb()
-        SK.Refresh()
-    elseif SK.orb and (event == "BAG_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" or event == "SPELLS_CHANGED") then
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if SK.resetPending then SK.ResetOrb() end
+        if SK.shownPending then SK.ApplyShown() end
+        if SK.orb then SK.Refresh() end
+    elseif SK.orb and (event == "PLAYER_REGEN_DISABLED" or event == "SPELLS_CHANGED") then
         SK.Refresh()
     end
 end)
@@ -208,7 +252,10 @@ function SK.Slash(msg)
         end
     elseif cmd == "hide" or cmd == "show" then
         SK.db.shown = (cmd == "show")
-        if SK.orb then SK.orb:SetShown(SK.db.shown) end
+        SK.ApplyShown()
+        if SK.shownPending then
+            SK.Print("the orb " .. (SK.db.shown and "shows" or "hides") .. " when combat ends")
+        end
     elseif cmd == "reset" then
         SK.db.pos = nil
         if InCombatLockdown() then

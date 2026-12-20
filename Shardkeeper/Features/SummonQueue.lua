@@ -3,8 +3,10 @@
 -- Summon is a secure macro: it targets the person, casts Ritual of Summoning and says in party or raid
 -- "Summoning <name>, please click". A person leaves the queue when they stand within interaction range (checked
 -- every 15 seconds and when the group changes), or when X is clicked. The pop-up hides when the queue is empty.
--- Summon macros are set out of combat only. A row whose macro is not up to date shows "after combat" and its
--- Summon button is hidden until PLAYER_REGEN_ENABLED, so a click can never summon the wrong person.
+-- The pop-up holds secure Summon buttons, so the game treats the pop-up and its rows as protected: in combat they
+-- cannot be shown, hidden, moved or resized, and the macros cannot change. So in combat the rows stay exactly where
+-- they are (a click can never summon the wrong person, because no row changes hands), only text changes: someone who
+-- leaves is greyed out as "left the queue", and someone who joins is said in chat and added when combat ends.
 -- GUESSES (see the PR): the keywords, the range, the announcement text, and no announcement to whisperers
 -- who are not in the group.
 
@@ -17,13 +19,14 @@ SK.Queue = Q
 Q.RANGE = 3                       -- CheckInteractDistance index, about 10 yards
 Q.MAX_ROWS = 6
 Q.TICK = 15                       -- seconds between range checks and wait-time updates
+Q.SUMMONING_SECS = 10             -- how long Summon reads "Summoning..." after a click (the ritual's channel, roughly)
 Q.EVENTS = {
     "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
     "CHAT_MSG_WHISPER", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED",
 }
 
 local RITUAL = "Ritual of Summoning"
-local HEADER, ROW_H, ROW_W, GAP = 26, 30, 280, 2
+local HEADER, ROW_H, ROW_W, GAP, FOOTER = 26, 30, 280, 2, 22
 
 local entries = {}  -- { name, full, word, time, colour }; name has no realm, full is as the chat gave it
 local rows = {}     -- the Q.MAX_ROWS row frames, top to bottom
@@ -78,6 +81,29 @@ local function classColour(unit)
     return { 1, 1, 1 }
 end
 
+-- The zone a group member is in, or nil when the client does not say. GUESS: GetRaidRosterInfo's zone in a raid, and
+-- the map of the unit (C_Map) in a party; neither is checked on WoW Forever.
+function Q.ZoneOf(unit)
+    if not unit then return nil end
+    local idx = unit:match("^raid(%d+)$")
+    if idx and GetRaidRosterInfo then
+        local zone = select(7, GetRaidRosterInfo(tonumber(idx)))
+        if zone and zone ~= "" then return zone end
+    end
+    if C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
+        local map = C_Map.GetBestMapForUnit(unit)
+        local info = map and C_Map.GetMapInfo(map)
+        if info and info.name and info.name ~= "" then return info.name end
+    end
+    return nil
+end
+
+-- The second line of a row: zone (when known), the word typed and the wait.
+function Q.InfoText(e)
+    local zone = Q.ZoneOf(unitFor(e.name))
+    return (zone and (zone .. " \194\183 ") or "") .. "typed \"" .. e.word .. "\" \194\183 " .. Q.WaitText(e)
+end
+
 function Q.WaitText(e)
     local secs = time() - e.time
     if secs < 60 then return "just now" end
@@ -118,6 +144,7 @@ function Q.Add(sender, word)
         name = name, full = sender, word = word, time = time(),
         colour = unit and classColour(unit) or { 1, 1, 1 },
     }
+    if InCombatLockdown() then SK.Print(name .. " wants a summon. The queue shows them when combat ends.") end
     Q.Refresh()
     return true
 end
@@ -157,16 +184,55 @@ function Q.Entries()
     return entries
 end
 
--- Lays out the rows and the header. Text always updates; the secure macros only out of combat.
+local function contains(e)
+    for _, x in ipairs(entries) do
+        if x == e then return true end
+    end
+    return false
+end
+
+-- The footer, as on the board: the shards there are for summons, and the helpers the ritual needs.
+local function footerText()
+    local total = SK.lastScan and SK.lastScan.total or 0
+    return total .. " shard" .. (total == 1 and "" or "s") .. " \194\183 needs 2 helpers at the portal"
+end
+
+-- In combat: text only. Rows keep their person; one who left is greyed out. Laid out properly when combat ends.
+local function refreshInCombat()
+    pending = true
+    local waiting = 0
+    for _, e in ipairs(entries) do
+        local onRow = false
+        for _, r in ipairs(rows) do if r.entry == e then onRow = true end end
+        if not onRow then waiting = waiting + 1 end
+    end
+    title:SetText("Summon queue (" .. #entries .. ")" .. (waiting > 0 and (", " .. waiting .. " after combat") or ""))
+    frame.footer:SetText(footerText())
+    for _, row in ipairs(rows) do
+        local e = row.entry
+        if e then
+            if contains(e) then
+                row.info:SetText(Q.InfoText(e))
+            else
+                row.name:SetTextColor(0.5, 0.5, 0.5, 1)
+                row.info:SetText("left the queue")
+            end
+        end
+    end
+end
+
+-- Lays out the rows, the header and the footer, and sets the Summon macros. Out of combat only; in combat just the
+-- text changes (see refreshInCombat).
 function Q.Refresh()
     if not frame then return end
-    local inCombat = InCombatLockdown()
+    if InCombatLockdown() then return refreshInCombat() end
     pending = false
 
     local shownCount = math.min(#entries, Q.MAX_ROWS)
     local text = "Summon queue (" .. #entries .. ")"
     if #entries > Q.MAX_ROWS then text = text .. ", " .. (#entries - Q.MAX_ROWS) .. " more waiting" end
     title:SetText(text)
+    frame.footer:SetText(footerText())
 
     for i, row in ipairs(rows) do
         local e = entries[i]
@@ -177,29 +243,17 @@ function Q.Refresh()
             row.name:SetText(e.name)
             row.name:SetTextColor(e.colour[1], e.colour[2], e.colour[3], 1)
             row.dot:SetColorTexture(e.colour[1], e.colour[2], e.colour[3], 1)
-            row.info:SetText("typed \"" .. e.word .. "\" · " .. Q.WaitText(e))
-            local macro = macroFor(e)
-            if not inCombat then
-                setSecure(row, macro)
-                row.holder:Show()
-                row.wait:Hide()
-            elseif row.macro == macro then
-                row.holder:Show()
-                row.wait:Hide()
-            else
-                row.holder:Hide()
-                row.wait:SetText("after combat")
-                row.wait:Show()
-                pending = true
-            end
+            row.info:SetText(Q.InfoText(e))
+            setSecure(row, macroFor(e))
+            if row.summoning ~= e then row.summon.label:SetText("Summon") end
             row:Show()
         else
-            row.holder:Hide()
+            setSecure(row, nil)
             row:Hide()
         end
     end
 
-    frame:SetSize(ROW_W, HEADER + shownCount * (ROW_H + GAP))
+    frame:SetSize(ROW_W, HEADER + shownCount * (ROW_H + GAP) + FOOTER)
     frame:SetShown(#entries > 0 and SK.db.summon.enabled)
 end
 
@@ -232,14 +286,13 @@ local function buildRow(i)
         if row.entry then Q.Remove(row.entry.name) end
     end)
 
-    -- A plain holder carries the secure button. Hiding the holder stops clicks on the button without any
-    -- change to the secure frame itself, which is what makes "after combat" safe.
-    row.holder = CreateFrame("Frame", nil, row)
-    row.holder:SetSize(64, 22)
-    row.holder:SetPoint("RIGHT", row.x, "LEFT", -4, 0)
-    row.summon = SK.Rows.NewSecureButton(row.holder, "ShardkeeperQueueSummon" .. i)
-    row.summon:SetAllPoints(row.holder)
-    -- Drawn only: border and fill textures and a label. The secure button gets no script and no attribute here.
+    -- The Summon button: a secure unit button running the row's macro. Drawn only: border and fill textures and a
+    -- label. The label says "Summoning..." for a while after a click (PostClick runs after the secure click, so the
+    -- cast is untouched; there is no OnClick on this button).
+    row.summon = SK.Rows.NewSecureButton(row, "ShardkeeperQueueSummon" .. i)
+    row.summon:SetSize(70, 22)
+    -- Anchored to the row (its parent), never to the X button: a protected frame may only sit on its ancestors.
+    row.summon:SetPoint("RIGHT", row, "RIGHT", -28, 0)
     SK.Style.Box(row.summon, SK.Style.C.purpleEdge, SK.Style.C.purpleBg, 1)
     row.summon.bg = row.summon.fill
     row.summon.label = row.summon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -248,10 +301,20 @@ local function buildRow(i)
     row.summon.label:SetTextColor(SK.Style.C.purpleText[1], SK.Style.C.purpleText[2], SK.Style.C.purpleText[3], 1)
     row.summon:SetHighlightTexture(SK.Style.WHITE, "ADD")
     row.summon:GetHighlightTexture():SetAlpha(0.15)
-
-    row.wait = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    row.wait:SetPoint("RIGHT", row.x, "LEFT", -6, 0)
-    row.wait:Hide()
+    row.summon:SetScript("PostClick", function()
+        local e = row.entry
+        if not e then return end
+        row.summoning = e
+        row.summon.label:SetText("Summoning...")
+        if C_Timer and C_Timer.After then
+            C_Timer.After(Q.SUMMONING_SECS, function()
+                if row.summoning == e then
+                    row.summoning = nil
+                    row.summon.label:SetText("Summon")
+                end
+            end)
+        end
+    end)
     return row
 end
 
@@ -288,6 +351,10 @@ function SK.BuildQueue()
     clear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -4)
     clear:SetText("Clear all")
     clear:SetScript("OnClick", function() Q.Clear() end)
+
+    frame.footer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 8, 6)
+    frame.footer:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
 
     rows = {}
     for i = 1, Q.MAX_ROWS do rows[i] = buildRow(i) end

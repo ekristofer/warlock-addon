@@ -2,16 +2,6 @@
 
 local S = SK.Shards
 
--- Runs the queue to its end and returns what the orb would report.
-local function runQueue(limit)
-    local result = {}
-    S.StartQueue(function() return limit end, function() end, function(removed, reason)
-        result.removed, result.reason = removed, reason
-    end)
-    Mock.Flush(60)
-    return result
-end
-
 test("counts total, soul bag and loose shards", function()
     T.StandardBags()
     local scan = S.Scan(C_Container)
@@ -49,106 +39,93 @@ test("soul bag shards never count against the limit", function()
     eq(S.Excess(scan, 0), 0, "nothing loose, nothing extra")
 end)
 
-test("one delete takes one shard from a stack and confirms it by rescan", function()
+-- Runs one delete and returns what its confirmation said, after the next bag update.
+local function deleteOne()
+    local result = {}
+    local ok, why = S.DeleteOne(function(confirmed, scan) result.confirmed, result.scan = confirmed, scan end, C_Container)
+    result.ok, result.why = ok, why
+    if ok then S.Confirm(false) end
+    return result
+end
+
+test("one delete takes one shard from a stack, confirmed by the next rescan", function()
     T.StandardBags()  -- loose: 7 in one stack
-    local ok, why = S.DeleteOne(C_Container)
-    eq(ok, true, "confirmed")
-    eq(why, nil)
+    local r = deleteOne()
+    eq(r.ok, true, "sent")
+    eq(r.confirmed, true, "confirmed")
     eq(Mock.deleted, 1, "game saw one delete")
-    eq(S.Scan(C_Container).loose, 6, "one less loose")
+    eq(r.scan.loose, 6, "one less loose")
     eq(Mock.cursor, nil, "cursor empty")
+    eq(S.IsWaiting(), false, "no longer waiting")
 end)
 
 test("one delete from a non-stacking shard (one per slot)", function()
     Mock.SetBag(0, 0, 16, { { 6265, 1 }, { 6265, 1 }, { 6265, 1 } })
-    local ok = S.DeleteOne(C_Container)
-    eq(ok, true)
+    local r = deleteOne()
+    eq(r.confirmed, true)
     eq(S.Scan(C_Container).loose, 2)
 end)
 
-test("the queue removes every extra shard, one confirmed delete per step", function()
-    T.StandardBags()  -- loose 7
-    local steps = {}
-    local done = {}
-    S.StartQueue(function() return 4 end,
-        function(removed, left) steps[#steps + 1] = left end,
-        function(removed, reason) done.removed, done.reason = removed, reason end)
-    eq(Mock.deleted, 1, "first delete happens at once")
-    Mock.Flush(60)
-    eq(done.removed, 3, "three removed")
-    eq(done.reason, "done")
-    eq(S.Scan(C_Container).loose, 4, "back at the limit")
-    eq(S.Scan(C_Container).soul, 5, "soul bag untouched")
-    eq(steps[#steps], 0, "last step left none over")
-    eq(S.IsQueueing(), false, "queue finished")
-end)
-
-test("the queue stops early when the game refuses the next delete, and reports only what went", function()
-    -- The game lets one pick-up through; every later one is refused without an error.
-    Mock.pickupLimit = 1
-    T.StandardBags()  -- loose 7, limit 0 => 7 extra
-    local result = runQueue(0)
-    eq(result.removed, 1, "only one really removed")
-    eq(result.reason, "pickup", "stopped, not claimed done")
-    eq(S.Scan(C_Container).loose, 6, "bags agree with the report")
-end)
-
-test("the queue stops when combat starts", function()
+test("a delete is not trusted at once: it waits for a bag update", function()
     T.StandardBags()
-    local done = {}
-    S.StartQueue(function() return 4 end, function() Mock.inCombat = true end,
-        function(removed, reason) done.removed, done.reason = removed, reason end)
-    Mock.Flush(60)
-    eq(done.reason, "combat")
-    eq(done.removed, 1, "one delete before combat")
-    eq(S.Scan(C_Container).loose, 6)
+    local result
+    local ok = S.DeleteOne(function(confirmed) result = confirmed end, C_Container)
+    eq(ok, true)
+    eq(result, nil, "no result before the bags are read")
+    eq(S.IsWaiting(), true)
+    local again, why = S.DeleteOne(function() end, C_Container)
+    eq(again, false, "a second delete waits for the first")
+    eq(why, "waiting")
+    S.Confirm(false)
+    eq(result, true)
 end)
 
-test("the queue stops when something is on the cursor", function()
+test("a delete the bags do not show is reported as not done after a moment", function()
     T.StandardBags()
-    local done = {}
-    S.StartQueue(function() return 4 end, function() Mock.cursor = { itemID = 2589, count = 1 } end,
-        function(removed, reason) done.removed, done.reason = removed, reason end)
-    Mock.Flush(60)
-    eq(done.reason, "cursor")
-    eq(done.removed, 1)
+    local split = C_Container.SplitContainerItem
+    C_Container.SplitContainerItem = function() Mock.cursor = { itemID = 6265, count = 1 } end
+    local result
+    S.DeleteOne(function(confirmed) result = confirmed end, C_Container)
+    C_Container.SplitContainerItem = split
+    S.Confirm(false)
+    eq(result, nil, "an update without the change keeps waiting")
+    Mock.Flush(S.CONFIRM_SECS)
+    eq(result, false, "then says it did not go through")
+    eq(S.IsWaiting(), false)
 end)
 
-test("the queue reads the limit each step", function()
-    T.StandardBags()  -- loose 7
-    local limit = 5
-    local done = {}
-    S.StartQueue(function() return limit end,
-        function(removed) if removed == 1 then limit = 6 end end,
-        function(removed, reason) done.removed, done.reason = removed, reason end)
-    Mock.Flush(60)
-    eq(done.removed, 1, "limit raised after the first step stops the queue")
-    eq(done.reason, "done")
-end)
-
-test("a second queue cannot start while one runs", function()
+test("no delete in combat, with an item on the cursor, or with nothing loose", function()
     T.StandardBags()
-    local first = S.StartQueue(function() return 4 end, function() end, function() end)
-    local second = S.StartQueue(function() return 4 end, function() end, function() end)
-    eq(first, true)
-    eq(second, false, "refused")
-    Mock.Flush(60)
-end)
-
-test("nothing happens under the limit", function()
-    T.StandardBags()
-    local result = runQueue(20)
-    eq(result.removed, 0)
-    eq(result.reason, "done")
+    Mock.inCombat = true
+    eq(select(2, S.DeleteOne(nil, C_Container)), "combat")
+    Mock.inCombat = false
+    Mock.cursor = { itemID = 2589, count = 1 }
+    eq(select(2, S.DeleteOne(nil, C_Container)), "cursor")
+    Mock.cursor = nil
+    Mock.SetBag(0, 0, 16, {})
+    eq(select(2, S.DeleteOne(nil, C_Container)), "none", "only soul bag shards left")
     eq(Mock.deleted, 0)
 end)
 
-test("a queue never touches other items", function()
+test("a pick-up the game refuses is said, and nothing is deleted", function()
+    Mock.pickupLimit = 0
+    T.StandardBags()
+    eq(select(2, S.DeleteOne(nil, C_Container)), "pickup")
+    eq(Mock.deleted, 0)
+end)
+
+test("a delete never touches other items", function()
     Mock.SetBag(0, 0, 16, { { 2589, 10 }, { 6265, 6 } })
-    runQueue(0)
+    deleteOne()
     local info = C_Container.GetContainerItemInfo(0, 1)
     eq(info.itemID, 2589, "linen still there")
     eq(info.stackCount, 10, "linen count unchanged")
+end)
+
+test("the scan counts the room in soul bags for the ring, in one bag walk", function()
+    T.StandardBags()
+    local scan = S.Scan(C_Container)
+    check(scan.room > 0, "soul bag room counted: " .. scan.room)
 end)
 
 -- Soul shards by name, the item ID from a link, and /sk shards (0.5.1: 0.5.0 showed 0 shards on WoW Forever)

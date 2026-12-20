@@ -26,7 +26,7 @@ File `Shardkeeper/Shardkeeper.toc`, same field order as Telegnome:
 
 - Files are listed in load order with backslash paths (`Core\Core.lua`), grouped under `#` comment headings.
 - `## Version:` is the single source of the version number; the release tag must match it (see Releases).
-- Telegnome also sets `## IconTexture:` (points at `Media\Icon`) and `## AddonCompartmentFunc:`; add these when Shardkeeper gets an icon and a minimap/compartment entry (build 0.5).
+- `## IconTexture:` points at `Media\Icon` and `## AddonCompartmentFunc:` at `Shardkeeper_OnAddonCompartmentClick` (both since 1.0.0, as in Telegnome).
 
 ## Folder layout
 
@@ -40,11 +40,12 @@ Shardkeeper/          the addon itself: the only folder that ships
 tests/                automated tests, never shipped
 docs/                 notes and outline, never shipped
 CHANGELOG.md          full changelog
-CHANGELOG_CURSEFORGE.md   short player-facing changelog (add for 1.0)
+CHANGELOG_CURSEFORGE.md   short player-facing changelog (since 1.0)
+README.md, LICENSE    front page and MIT licence, as in Telegnome
 .github/workflows/release.yml
 ```
 
-Telegnome also has a `.gitattributes` that keeps text files (`.lua`, `.toc`, `.md`, `.yml`, `.xml`) on LF line endings and marks `.tga` and `.png` as binary. Shardkeeper should add the same file.
+`.gitattributes` (same as Telegnome's) keeps text files (`.lua`, `.toc`, `.md`, `.yml`, `.xml`) on LF line endings and marks `.tga` and `.png` as binary.
 
 ## Tests
 
@@ -72,7 +73,7 @@ Development
 ```
 
 - One `## X.Y.Z` heading per version, then short headings for each area of the addon, each followed by bullet points written as full sentences.
-- Telegnome also keeps `CHANGELOG_CURSEFORGE.md`: a shorter version for players, with `**New**` and `**Fixed**` groups of one-line bullets under each `## X.Y.Z`. Start it when Shardkeeper goes to CurseForge (1.0).
+- `CHANGELOG_CURSEFORGE.md` (since 1.0.0, as in Telegnome): a shorter version for players, with `**New**` and `**Fixed**` groups of one-line bullets under each `## X.Y.Z`. Update both changelogs in every release PR.
 
 ## Releases
 

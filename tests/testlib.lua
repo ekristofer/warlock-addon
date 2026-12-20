@@ -15,6 +15,9 @@ function T.Reset()
     SK.minimap = nil
     SK.deleteArmedAt = nil
     SK.lowWarned = nil
+    SK.bagTimer, SK.shownPending, SK.resetPending = false, false, false
+    if SK.Shards and SK.Shards.ClearWaiting then SK.Shards.ClearWaiting() end
+    if SK.Compat and SK.Compat.ForgetSpellBook then SK.Compat.ForgetSpellBook() end
     Mock.Fire("ADDON_LOADED", "Shardkeeper")
     Mock.Fire("PLAYER_LOGIN")
     -- The groups start closed in the game; most tests want the spell buttons shown, so they start open.
@@ -23,6 +26,17 @@ function T.Reset()
         SK.db.folded = { buffs = false, demons = false, utility = false }
         SK.Rows.Apply()
     end
+end
+
+-- A bag update as the game sends it, and the short wait after which the addon reads the bags (they are bundled).
+function T.Bags()
+    Mock.Fire("BAG_UPDATE", 0)
+    Mock.Flush(SK.BAG_DELAY)
+end
+
+-- Puts n Healthstones (the Minor one, item 5512) in bag 1, or empties it with n = 0.
+function T.Healthstones(n)
+    Mock.SetBag(1, 0, 16, n > 0 and { { 5512, n } } or {})
 end
 
 local current

@@ -71,18 +71,18 @@ test("the Healthstone is an item on the left click, and the spell attributes are
     eq(b:GetAttribute("type1"), "spell")
     eq(b:GetAttribute("spell1"), "Create Healthstone")
 
-    Mock.items[5512] = 3
-    Mock.Fire("BAG_UPDATE", 0)
+    T.Healthstones(3)
+    T.Bags()
     eq(b:GetAttribute("type1"), "item")
-    eq(b:GetAttribute("item1"), "Healthstone")
+    eq(b:GetAttribute("item1"), "item:5512", "the stone is used by its item ID")
     eq(b:GetAttribute("type"), "item", "plain form follows")
-    eq(b:GetAttribute("item"), "Healthstone")
+    eq(b:GetAttribute("item"), "item:5512")
     eq(b:GetAttribute("spell1"), nil, "the spell is cleared")
     eq(b:GetAttribute("spell"), nil, "the plain spell is cleared")
     eq(b:GetAttribute("helpbutton1"), nil, "no help button for an item")
 
-    Mock.items[5512] = 0
-    Mock.Fire("BAG_UPDATE", 0)
+    T.Healthstones(0)
+    T.Bags()
     eq(b:GetAttribute("type1"), "spell", "back to making one")
     eq(b:GetAttribute("item1"), nil, "the item is cleared")
 end)
@@ -91,12 +91,12 @@ test("a click setup change in combat touches no secure frame and lands after com
     known({ [6201] = "Create Healthstone" })
     local b = button("utility", 6201)
     Mock.inCombat = true
-    Mock.items[5512] = 2
-    Mock.Fire("BAG_UPDATE", 0)
+    T.Healthstones(2)
+    T.Bags()
     eq(b:GetAttribute("type1"), "spell", "unchanged in combat")
     eq(Mock.protectedWrites, 0)
     Mock.inCombat = false
     Mock.Fire("PLAYER_REGEN_ENABLED")
     eq(b:GetAttribute("type1"), "item", "changed after combat")
-    eq(b:GetAttribute("item1"), "Healthstone")
+    eq(b:GetAttribute("item1"), "item:5512")
 end)

@@ -7,22 +7,26 @@ local Compat = SK.Compat
 local Stones = {}
 SK.Stones = Stones
 
--- GUESSED: the item IDs for each stone (the ranks the bags can hold) and the create spell IDs. Only the
--- Healthstone's ID (5512) and the create spells already on the rows are used elsewhere. None are checked in
--- WoW Forever yet; a wrong item ID only means that stone is not counted, and the create spell is matched by its name.
+-- GUESSED: the item IDs for each stone (every rank, and the improved ones from talents) and the create spells, one
+-- per rank and highest rank first (in Core/Spells.lua), so the gem and the Healthstone button cast the best rank this character knows.
+-- None are checked in WoW Forever yet (the soul shard's ID turned out different there), so a stone is also
+-- recognised by its name: the item's name is the stone's title or ends with it ("Major Healthstone"). A wrong
+-- create spell ID only hides that rank; the game's name for it is checked, with or without "(Major)" at the end.
+local CREATE = SK.Spells.CREATE
 Stones.LIST = {
     { key = "healthstone", title = "Healthstone",
-      items = { 5512, 5511, 5509, 9421, 19004 },
-      create = { id = 6201, name = "Create Healthstone" } },
+      items = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013,
+                22103, 22104, 22105 },
+      create = CREATE.healthstone },
     { key = "soulstone", title = "Soulstone",
-      items = { 5232, 5233, 5234, 5235, 16895, 16896, 22116 },
-      create = { id = 693, name = "Create Soulstone" } },
+      items = { 5232, 16892, 16893, 16895, 16896, 22116 },
+      create = CREATE.soulstone },
     { key = "spellstone", title = "Spellstone",
-      items = { 41196, 41197 },
-      create = { id = 2362, name = "Create Spellstone" } },
+      items = { 5522, 13602, 13603, 22646 },
+      create = CREATE.spellstone },
     { key = "firestone", title = "Firestone",
-      items = { 1254, 13699, 13700, 13701, 13702 },
-      create = { id = 6366, name = "Create Firestone" } },
+      items = { 1254, 13699, 13700, 13701, 22128 },
+      create = CREATE.firestone },
 }
 Stones.DEFAULT = "soulstone"
 
@@ -45,30 +49,40 @@ function Stones.Choice()
     return Stones.DEFAULT
 end
 
--- Counts how many of this stone are in the backpack and bags.
-function Stones.Count(key, api)
-    local stone = byKey[key]
-    if not stone then return 0 end
-    api = api or C_Container
-    local count = 0
-    for _, bag in ipairs(SK.Shards.Bags()) do
-        for slot = 1, api.GetContainerNumSlots(bag) or 0 do
-            local info = api.GetContainerItemInfo(bag, slot)
-            if info and stone.itemSet[info.itemID] then
-                count = count + (info.stackCount or 1)
-            end
-        end
-    end
-    return count
+-- Whether an item is this stone: one of its listed IDs, or an item whose name is the stone's title or ends with it.
+function Stones.Is(stone, itemID)
+    if not stone or not itemID then return false end
+    if stone.itemSet[itemID] then return true end
+    local name = SK.Compat.ItemName(itemID)
+    if not name then return false end
+    return name == stone.title or name:sub(-(#stone.title + 1)) == " " .. stone.title
 end
 
--- The name of the spell that creates this stone, when this character knows it (and the game's name for
--- it matches). Nil otherwise, so the gem's click does nothing.
+-- How many of this stone are in the bags, and the item ID of one of them (for the Healthstone button to use).
+function Stones.Find(key, api)
+    local stone = byKey[key]
+    if not stone then return 0, nil end
+    local count, found = 0, nil
+    SK.Shards.Walk(function(_, _, info, id)
+        if Stones.Is(stone, id) then
+            count = count + (info.stackCount or 1)
+            found = found or id
+        end
+    end, api)
+    return count, found
+end
+
+-- Counts how many of this stone are in the backpack and bags.
+function Stones.Count(key, api)
+    return (Stones.Find(key, api))
+end
+
+-- The game's name for the best rank of the spell that creates this stone, when this character knows one. Nil
+-- otherwise, so the gem's click does nothing.
 function Stones.CreateName(stone)
     if not stone then return nil end
-    local c = stone.create
-    if Compat.IsSpellKnown(c.id) and Compat.SpellName(c.id) == c.name then return c.name end
-    return nil
+    local _, name = Compat.Resolve(stone.create)
+    return name
 end
 
 -- The keys, for messages: "healthstone, soulstone, spellstone, firestone".

@@ -158,11 +158,12 @@ function SK.GemReport()
         return { "the gem is not built. Quit the game completely and start it again: /reload does not read new files." }
     end
     local stone = SK.Stones.Get(SK.Stones.Choice())
-    local c = stone.create
     local _, _, _, x, y = g:GetPoint()
+    local ranks = {}
+    for _, v in ipairs(stone.create) do ranks[#ranks + 1] = v.id .. " " .. SK.Compat.SpellState(v) end
     return {
-        "stone: " .. stone.title .. ". Create spell " .. c.id .. ": known " .. tostring(SK.Compat.IsSpellKnown(c.id))
-            .. ", game name " .. tostring(SK.Compat.SpellName(c.id)) .. ", left-click uses " .. tostring(g.spellName),
+        "stone: " .. stone.title .. ". Create spell ranks: " .. table.concat(ranks, ", ")
+            .. ". Left-click uses " .. tostring(g.spellName),
         "gem shown " .. tostring(g:IsShown()) .. ", mouse " .. tostring(g:IsMouseEnabled()) .. ", size " .. g:GetWidth() .. "x" .. g:GetHeight(),
         "gem at " .. tostring(x) .. ", " .. tostring(y) .. " from the orb's top left, level " .. g:GetFrameLevel()
             .. " (orb " .. tostring(SK.orb and SK.orb:GetFrameLevel()) .. ")",

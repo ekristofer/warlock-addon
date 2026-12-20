@@ -166,16 +166,6 @@ function SK.SavePosition(f)
     SK.db.pos = { point = point, relPoint = relPoint, x = x, y = y }
 end
 
--- Room for shards in the soul bags, for the ring. Zero when there is no soul bag.
-local function soulCapacity()
-    local n = 0
-    for _, bag in ipairs(Shards.Bags()) do
-        local _, family = C_Container.GetContainerNumFreeSlots(bag)
-        if Shards.IsSoulBag(family) then n = n + (C_Container.GetContainerNumSlots(bag) or 0) end
-    end
-    return n
-end
-
 -- Lights the ring: the share of the soul bags that is full, rounded to a segment. Drawing only.
 function SK.UpdateRing(orb, soul, capacity)
     local lit = 0
@@ -198,7 +188,7 @@ function SK.Refresh()
 
     SK.lastScan = scan
     orb.total:SetText(tostring(scan.total))
-    SK.UpdateRing(orb, scan.soul, soulCapacity())
+    SK.UpdateRing(orb, scan.soul, scan.room)
 
     -- Under the warning level the total is amber. Over the limit it is red, which wins.
     local low = delete.warn and scan.total < delete.warnBelow
@@ -215,32 +205,38 @@ function SK.Refresh()
         orb.total:SetTextColor(unpack(WHITE))
     end
 
+    -- One shard goes per click (the game lets one delete through per click), so the button says so: "Delete 1 of 3".
     local armed = SK.deleteArmedAt and (time() - SK.deleteArmedAt) < CONFIRM_SECS
+    local waiting = Shards.IsWaiting()
     if extra > 0 and delete.button then
-        if Shards.IsQueueing() then
-            orb.delete:SetText("Deleting... " .. extra .. " left")
+        if waiting then
+            orb.delete:SetText("Deleting...")
         elseif armed then
-            orb.delete:SetText("Really delete " .. extra .. "?")
+            orb.delete:SetText("Really delete?")
+        elseif extra == 1 then
+            orb.delete:SetText("Delete 1 shard")
         else
-            orb.delete:SetText("Delete " .. plural(extra, "shard"))
+            orb.delete:SetText("Delete 1 of " .. extra)
         end
         orb.delete:Show()
     else
         orb.delete:Hide()
     end
-    orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not Shards.IsQueueing())
+    orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not waiting)
     if SK.UpdateGem then SK.UpdateGem() end
     SK.UpdateFade()
     return scan, extra
 end
 
--- Starts the queue that removes the extra loose shards, one confirmed delete per step. Only the
--- deletes the bags confirm are reported. With "ask before deleting" on, the first click only asks.
+-- Deletes one extra loose shard per click. The bags confirm it on the next bag update (Shards.Confirm); until then the
+-- button says "Deleting..." and does nothing. With "ask before deleting" on, the first click only asks.
 function SK.DeleteClicked()
     if InCombatLockdown() then
         SK.Print("can't delete shards in combat")
         return
     end
+    local scan = Shards.Scan()
+    if Shards.Excess(scan, SK.db.limit) <= 0 then return SK.Refresh() end
     if SK.db.delete.confirm then
         local armed = SK.deleteArmedAt and (time() - SK.deleteArmedAt) < CONFIRM_SECS
         if not armed then
@@ -251,26 +247,24 @@ function SK.DeleteClicked()
             end
             return
         end
-        SK.deleteArmedAt = nil
     end
-    local started = Shards.StartQueue(
-        function() return SK.db.limit end,
-        function() SK.Refresh() end,
-        function(removed, reason)
-            SK.Refresh()
-            if reason == "done" or reason == "none" then
-                if removed > 0 then SK.Print("deleted " .. plural(removed, "loose shard")) end
-            elseif reason == "combat" then
-                SK.Print("stopped: combat started. deleted " .. plural(removed, "loose shard"))
-            elseif reason == "cursor" then
-                SK.Print("stopped: an item is on the cursor. deleted " .. plural(removed, "loose shard"))
-            else
-                SK.Print("stopped: the game did not confirm the next delete. deleted "
-                    .. plural(removed, "loose shard") .. ". Click again to continue.")
-            end
-        end)
-    if not started then
-        SK.Print("already deleting shards")
+    local ok, why = Shards.DeleteOne(function(confirmed, after)
+        local left = Shards.Excess(after, SK.db.limit)
+        if not confirmed then
+            SK.deleteArmedAt = nil
+            SK.Print("the game did not delete the shard. Click Delete to try again.")
+        elseif left == 0 then
+            SK.deleteArmedAt = nil
+            SK.Print("loose shards are back at your limit (" .. after.loose .. ")")
+        end
+        SK.Refresh()
+    end)
+    if not ok then
+        if why == "cursor" then
+            SK.Print("put down the item on your cursor first")
+        elseif why == "pickup" then
+            SK.Print("the game did not let the shard be picked up. Click Delete to try again.")
+        end
     end
     SK.Refresh()
 end

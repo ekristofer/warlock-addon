@@ -1,0 +1,59 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Shardkeeper icon">
+</p>
+
+<h1 align="center">Shardkeeper</h1>
+<p align="center">A lean warlock widget for World of Warcraft: Forever</p>
+
+Shardkeeper is one small, movable widget: a soul shard orb with your stones and spells around it. It replaces the big all-in-one warlock addons with just the parts you use every day.
+
+## Features
+
+- **Shard orb**: your total soul shards in the middle, and a ring that fills as your soul bag fills. Hover it for the soul bag and loose counts.
+- **Loose-shard limit**: set how many shards may sit outside soul bags. Over the limit, the count turns red and a **Delete** button removes the extra, one shard per click. Shards in a soul bag are never touched.
+- **Stone gem** on the orb's edge: green with the minutes left while your soulstone is on someone (and on whom), purple when one is in your bags, grey when you need to make one. Left-click makes one; `/sk gem` picks which stone it tracks (Soulstone, Healthstone, Spellstone or Firestone).
+- **Buffs, Demons, Utility**: three small round buttons just outside the orb. Click one to open its spells in a row beside it:
+  - Buffs: your best armour (Fel Armor, Demon Armor or Demon Skin; glows when it is missing), Unending Breath, Detect Invisibility, Shadow Ward, Soul Link.
+  - Demons: every demon you know, the active one outlined. Right-click summons with Fel Domination.
+  - Utility: Healthstone (shows your count; click makes one or uses it), Soulstone, Spellstone or Firestone, Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Banish, Enslave Demon and your mount.
+  - Only spells you know are shown, at their best rank. Spells that lack a reagent or are on cooldown are dimmed.
+- **Summon queue**: when someone in your group types a keyword such as `123`, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you.
+- **Settings window**, a **minimap button** and `/sk`.
+
+## Installation
+
+1. Download the latest `Shardkeeper-vX.Y.Z.zip` from the [Releases](../../releases) page.
+2. Unzip it and copy the **`Shardkeeper`** folder into:
+   ```
+   World of Warcraft/_forever_/Interface/AddOns/
+   ```
+   You should end up with `.../AddOns/Shardkeeper/Shardkeeper.toc`.
+3. Start the game (or log out to the character screen and back in) and make sure Shardkeeper is ticked in the AddOns list. When updating, delete the old `Shardkeeper` folder first and restart the game: `/reload` does not pick up new files.
+
+> WoW Forever uses the `_forever_` folder.
+
+## Using it
+
+Hold **Shift** and drag the orb to move it (or turn off the lock in the settings). Open the settings with the minimap button, the addons button by the minimap, right-click on the stone gem, or `/sk`.
+
+| Command | What it does |
+|---|---|
+| `/sk` | Open the settings |
+| `/sk limit <n>` | Most loose shards to keep |
+| `/sk show`, `/sk hide` | Show or hide the orb |
+| `/sk reset` | Move the orb back to the centre of the screen |
+| `/sk gem <stone>` | Which stone the gem tracks: `soulstone`, `healthstone`, `spellstone` or `firestone` |
+| `/sk gem status` | What the gem casts and where it is |
+| `/sk rows` | Which spell buttons are shown or hidden, and why |
+| `/sk shards` | Every bag and item the shard count sees |
+| `/sk help` | The list of commands |
+
+Things that move the widget or change its buttons wait until combat ends; counts and timers keep updating in combat.
+
+## Development
+
+Plain Lua and a TOC, no build step. Tests run outside the game against a stand-in for the client: `pip install lupa`, then `python3 tests/run_tests.py`. See `tests/README.md`, `docs/SETUP.md` and `CLAUDE.md`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

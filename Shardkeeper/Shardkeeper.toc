@@ -1,10 +1,12 @@
 ## Interface: 16001
 ## Title: Shardkeeper
-## Notes: Warlock shard orb: soul shard counts, a limit for loose shards and a one-click delete of the extra.
+## Notes: A lean warlock widget: soul shard orb with a loose-shard limit, soulstone gem, spell rows and a summon queue.
 ## Author: Kristofer
-## Version: 0.5.4
+## Version: 1.0.0
 ## Category: Class
+## IconTexture: Interface\AddOns\Shardkeeper\Media\Icon
 ## SavedVariablesPerCharacter: ShardkeeperCharDB
+## AddonCompartmentFunc: Shardkeeper_OnAddonCompartmentClick
 
 # Core: settings, events, slash command
 Core\Core.lua
