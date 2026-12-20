@@ -187,7 +187,7 @@ SlashCmdList["SHARDKEEPER"] = function(msg)
     SK.Slash(msg)
 end
 
-local HELP = "commands: /sk (settings), /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone or status>, /sk rows, /sk help"
+local HELP = "commands: /sk (settings), /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone or status>, /sk rows, /sk shards, /sk help"
 
 function SK.Slash(msg)
     local cmd, arg = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
@@ -236,6 +236,12 @@ function SK.Slash(msg)
             return
         end
         for _, line in ipairs(SK.Rows.Report()) do SK.Print(line) end
+    elseif cmd == "shards" then
+        if not SK.Shards then
+            SK.Print("the shard counter is not loaded. Quit the game completely and start it again: /reload does not read new files.")
+            return
+        end
+        for _, line in ipairs(SK.Shards.Report()) do SK.Print(line) end
     elseif cmd == "help" then
         SK.Print(HELP)
     else

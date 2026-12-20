@@ -18,6 +18,36 @@ function Shards.IsSoulBag(family)
     return hasFlag(family, Shards.SOUL_BAG_FLAG)
 end
 
+local SHARD_NAME = "Soul Shard"
+local nameCache = {}  -- item ID -> the game's name, once it is known
+
+-- The item ID in a bag slot: the ID field the game gives, else the number in the item link.
+function Shards.ItemId(info)
+    if not info then return nil end
+    if info.itemID then return info.itemID end
+    if info.hyperlink then return tonumber(info.hyperlink:match("item:(%d+)")) end
+    return nil
+end
+
+-- The game's name for an item, or nil while the client has not loaded it.
+local function nameOf(itemID)
+    if not itemID then return nil end
+    if nameCache[itemID] then return nameCache[itemID] end
+    local name
+    if C_Item and C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(itemID) end
+    if not name and GetItemInfo then name = GetItemInfo(itemID) end
+    if name then nameCache[itemID] = name end
+    return name
+end
+
+-- Whether an item is a soul shard: by the ID we know, or else by the game's name for the item. The name check
+-- is there because the ID was a guess that did not match on WoW Forever (0.5.0 showed 0 shards).
+function Shards.IsShard(itemID)
+    if not itemID then return false end
+    if itemID == Shards.ITEM_ID then return true end
+    return nameOf(itemID) == SHARD_NAME
+end
+
 function Shards.BagCount()
     return NUM_BAG_SLOTS or 4
 end
@@ -33,7 +63,7 @@ function Shards.Scan(api)
         local inSoulBag = Shards.IsSoulBag(family)
         for slot = 1, numSlots do
             local info = api.GetContainerItemInfo(bag, slot)
-            if info and info.itemID == Shards.ITEM_ID then
+            if info and Shards.IsShard(Shards.ItemId(info)) then
                 local count = info.stackCount or 1
                 scan.total = scan.total + count
                 if inSoulBag then
@@ -46,6 +76,33 @@ function Shards.Scan(api)
         end
     end
     return scan
+end
+
+-- Lines for /sk shards: each bag's family (soul bag or not) and each item in it, with its ID and name, so the
+-- real IDs can be checked on the client. Long bags are cut after 60 items.
+function Shards.Report(api)
+    api = api or C_Container
+    local lines = {}
+    local items = 0
+    for bag = 0, Shards.BagCount() do
+        local numSlots = api.GetContainerNumSlots(bag) or 0
+        local _, family = api.GetContainerNumFreeSlots(bag)
+        lines[#lines + 1] = "bag " .. bag .. ": " .. numSlots .. " slots, family " .. tostring(family)
+            .. (Shards.IsSoulBag(family) and " (soul bag)" or "")
+        for slot = 1, numSlots do
+            local info = api.GetContainerItemInfo(bag, slot)
+            if info then
+                items = items + 1
+                if items <= 60 then
+                    local id = Shards.ItemId(info)
+                    lines[#lines + 1] = "  slot " .. slot .. ": item " .. tostring(id) .. " " .. tostring(nameOf(id) or "(name not loaded)")
+                        .. " x" .. tostring(info.stackCount or 1) .. (Shards.IsShard(id) and " [shard]" or "")
+                end
+            end
+        end
+    end
+    if items > 60 then lines[#lines + 1] = "  ... " .. (items - 60) .. " more items not listed" end
+    return lines
 end
 
 -- How many loose shards are over the limit. Soul bag shards never count.

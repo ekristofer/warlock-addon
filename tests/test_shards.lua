@@ -150,3 +150,50 @@ test("a queue never touches other items", function()
     eq(info.itemID, 2589, "linen still there")
     eq(info.stackCount, 10, "linen count unchanged")
 end)
+
+-- Soul shards by name, the item ID from a link, and /sk shards (0.5.1: 0.5.0 showed 0 shards on WoW Forever)
+
+local function printedShards(text)
+    for _, line in ipairs(Mock.prints) do
+        if line:find(text, 1, true) then return true end
+    end
+    return false
+end
+
+test("a soul shard is counted by its name when the game uses an ID we do not know", function()
+    Mock.itemNames[9999] = "Soul Shard"
+    Mock.SetBag(0, 0, 16, { { 9999, 3 } })
+    local scan = SK.Shards.Scan()
+    eq(scan.total, 3, "counted")
+    eq(scan.loose, 3, "in the backpack, so loose")
+end)
+
+test("the soul bag count holds shards found by name", function()
+    Mock.itemNames[9999] = "Soul Shard"
+    Mock.SetBag(1, SK.Shards.SOUL_BAG_FLAG, 6, { { 9999, 12 } })
+    local scan = SK.Shards.Scan()
+    eq(scan.total, 12)
+    eq(scan.soul, 12, "in the soul bag")
+    eq(scan.loose, 0)
+end)
+
+test("another item is not counted as a shard", function()
+    Mock.itemNames[2589] = "Linen Cloth"
+    Mock.SetBag(0, 0, 16, { { 2589, 4 } })
+    eq(SK.Shards.Scan().total, 0)
+end)
+
+test("the item ID comes from the link when the game gives no ID field", function()
+    eq(SK.Shards.ItemId({ hyperlink = "|cff9d9d9d|Hitem:4321::|h[Thing]|h|r" }), 4321)
+    eq(SK.Shards.ItemId({ itemID = 6265 }), 6265)
+    eq(SK.Shards.ItemId(nil), nil)
+end)
+
+test("/sk shards lists each bag with its family and marks the shards", function()
+    Mock.itemNames[9999] = "Soul Shard"
+    Mock.SetBag(1, SK.Shards.SOUL_BAG_FLAG, 6, { { 9999, 12 } })
+    Mock.prints = {}
+    SK.Slash("shards")
+    check(printedShards("(soul bag)"), "soul bag named")
+    check(printedShards("item 9999 Soul Shard x12 [shard]"), "item and shard listed")
+end)
