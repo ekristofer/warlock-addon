@@ -1,6 +1,6 @@
--- The three spell groups: Buffs, Demons and Utility. Each group is a small round icon button on the orb's edge;
--- clicking it opens that group's spell buttons in a row under the orb (closed at first, the choice is kept per
--- character). Spell buttons are secure (SecureUnitButtonTemplate, see below), so their
+-- The three spell groups: Buffs, Demons and Utility. Each group is a round button (flat colour, gold ring, a
+-- drawn symbol) just outside the orb's right edge; clicking it opens that group's spell buttons in a row out
+-- beside it (closed at first, the choice is kept per character). Spell buttons are secure (SecureUnitButtonTemplate, see below), so their
 -- attributes, layout and shown state change only out of combat: a change made in combat waits for
 -- PLAYER_REGEN_ENABLED. Counts, the armour glow and the demon outline are text and textures and update at once.
 
@@ -12,9 +12,17 @@ local Rows = {}
 SK.Rows = Rows
 
 local BTN, GAP = 32, 4
-local GROUP, ARC_R = 26, 65 -- group icon size, and its distance from the orb's centre
--- Where the group icons sit on the orb's rim, in degrees (0 = right, 90 = up). The gem is at 135, so the left side skips it.
-local ARC = { right = { 35, 0, -35 }, left = { 195, 225, 255 } }
+local CAT, CAT_RING = 30, 3 -- the group button: colour disc and gold ring width
+-- Where the group buttons sit, from the orb disc's centre: just outside its edge (radius 60), so they never cover the
+-- shard count: centre distance 80 = 60 + the ring's radius + a gap. 36 apart, so open rows do not touch.
+local function catSpots()
+    local spots = {}
+    for i, y in ipairs({ 50, 14, -22 }) do
+        spots[i] = { math.sqrt(80 * 80 - y * y), y }
+    end
+    return spots
+end
+local SPOTS = catSpots()
 local GOLD = { 1, 0.82, 0.2 }
 
 local built        -- the container, a child of the orb
@@ -108,38 +116,45 @@ local function makeButton(parent, name, item)
     b.badge:Hide()
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     b.count:SetPoint("CENTER", b.badge, "CENTER", 0, 0)
+    -- A hover tooltip with the spell's name (the buttons carry no text). Only a tooltip: no click handler.
+    b:SetScript("OnEnter", function(self)
+        if not self.tipName then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.tipName)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     buttons[#buttons + 1] = b
     return b
 end
 
--- The group's round icon button on the orb: a ring (gold when the group is open, bronze when closed), the group's
--- colour, and the icon of its first spell. A plain button: it is the only thing that opens a group, and the
--- spell buttons move only out of combat (see Rows.Apply).
+-- Gold ring colours: full gold while the group is open, a dimmer gold while it is closed.
+local RING_OPEN, RING_SHUT = { 0.91, 0.78, 0.45 }, { 0.62, 0.52, 0.3 }
+
+-- The group's round button: gold ring, the group's flat colour and a clean symbol drawn from plain shapes
+-- (UI/Style.lua; guesses: the shapes are mine, not the board's art). A plain button: the spell buttons it opens
+-- move only out of combat (see Rows.Apply).
 local function buildGroup(orb, row)
     local Style, C = SK.Style, SK.Style.C
     local g = CreateFrame("Button", "ShardkeeperRow" .. row.key, orb)
-    g:SetSize(GROUP, GROUP)
+    g:SetSize(CAT, CAT)
     g.row = row
-    g.ring = Style.Disc(g, "BACKGROUND", -2, GROUP + 4, C.bronze)
+    g.ring = Style.Disc(g, "BACKGROUND", -2, CAT + 2 * CAT_RING, RING_SHUT)
     g.ring:SetPoint("CENTER", g, "CENTER", 0, 0)
-    g.dark = Style.Disc(g, "BACKGROUND", -1, GROUP, C.ink)
-    g.dark:SetPoint("CENTER", g, "CENTER", 0, 0)
-    g.fill = Style.Disc(g, "BACKGROUND", 0, GROUP - 4, Style.CATEGORY[row.key] or C.orbMid)
+    g.fill = Style.Disc(g, "BACKGROUND", -1, CAT, Style.CATEGORY[row.key] or C.orbMid)
     g.fill:SetPoint("CENTER", g, "CENTER", 0, 0)
-    g.icon = g:CreateTexture(nil, "ARTWORK")
-    g.icon:SetPoint("TOPLEFT", g, "TOPLEFT", 5, -5)
-    g.icon:SetPoint("BOTTOMRIGHT", g, "BOTTOMRIGHT", -5, 5)
-    g.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    Style.Round(g.icon)
+    g.glyph = Style.Glyph(g, row.key == "buffs" and "shield" or row.key == "demons" and "horns" or "gem",
+        C.goldText, Style.CATEGORY[row.key] or C.orbMid)
     if g.SetHighlightTexture then
         g:SetHighlightTexture(Style.WHITE, "ADD")
         local hl = g.GetHighlightTexture and g:GetHighlightTexture()
-        if hl and hl.SetAlpha then hl:SetAlpha(0.15) end
+        if hl and hl.SetAlpha then hl:SetAlpha(0.12) end
     end
     g:SetScript("OnClick", function() Rows.ToggleFold(row.key) end)
     g:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(row.title)
+        GameTooltip:AddLine(row.hint or "", 0.7, 0.7, 0.7)
         GameTooltip:AddLine(Rows.IsFolded(row.key) and "Click to open" or "Click to close", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
@@ -147,10 +162,13 @@ local function buildGroup(orb, row)
     return g
 end
 
+local HINTS = { buffs = "Armor and self-buffs", demons = "Right-click for Fel Domination", utility = "Stones, rituals, travel" }
+
 local function buildRow(container, row)
+    row.hint = row.hint or HINTS[row.key]
     local rf = CreateFrame("Frame", nil, container)
     rf.key, rf.row = row.key, row
-    rf.cat = buildGroup(container:GetParent(), row)
+    rf.cat = buildGroup(SK.orb, row)
     rf.buttons = {}
     for i, item in ipairs(row.items) do
         rf.buttons[i] = makeButton(rf, "ShardkeeperRow" .. row.key .. i, item)
@@ -175,7 +193,7 @@ function Rows.Refresh()
     if not built then return end
     local C = SK.Style.C
     for _, rf in ipairs(rowList) do
-        local c = Rows.IsFolded(rf.key) and C.bronze or C.gold
+        local c = Rows.IsFolded(rf.key) and RING_SHUT or RING_OPEN
         rf.cat.ring:SetColorTexture(c[1], c[2], c[3], 1)
     end
     local stones = Compat.ItemCount(Spells.HEALTHSTONE.id)
@@ -196,16 +214,9 @@ function Rows.Refresh()
     end
 end
 
--- Where a group icon sits on the orb's rim: angle in degrees from the orb disc's centre.
-local function placeGroup(g, angle)
-    local a = math.rad(angle)
-    g:ClearAllPoints()
-    g:SetPoint("CENTER", SK.orb.rim, "CENTER", math.cos(a) * ARC_R, math.sin(a) * ARC_R)
-end
-
--- Lays out the groups and the open rows and sets the secure attributes. Deferred while in combat. Settings decide
--- which groups show, the size (a scale of the spell rows) and the side: "right" lines the rows up with the orb's
--- left edge and puts the group icons on its right, "left" mirrors both. The rows sit under the orb.
+-- Lays out the group buttons and the open rows and sets the secure attributes. Deferred while in combat. Settings
+-- decide which groups show, the size (a scale of the spell rows) and the side: "right" puts the group buttons on the
+-- orb's right and the rows run out to the right, "left" mirrors both.
 function Rows.Apply()
     if not built then return end
     if InCombatLockdown() then
@@ -219,27 +230,22 @@ function Rows.Apply()
     local left = rowsSettings.open == "left"
     built:SetScale(SK.Settings.Scale(rowsSettings.size))
     built:ClearAllPoints()
-    if left then
-        built:SetPoint("TOPRIGHT", SK.orb, "BOTTOMRIGHT", 0, -4)
-    else
-        built:SetPoint("TOPLEFT", SK.orb, "BOTTOMLEFT", 0, -4)
-    end
+    built:SetPoint("TOPLEFT", SK.orb, "TOPLEFT", 0, 0)
 
-    local y, width, slot = 0, 0, 0
-    local arc = left and ARC.left or ARC.right
+    local slot = 0
     for _, rf in ipairs(rowList) do
         local folded = Rows.IsFolded(rf.key)
         local visible = rowsSettings.shown[rf.key] ~= false
-        local placed, x, iconTex = {}, 0, nil
+        local placed, x = {}, 0
         for _, b in ipairs(rf.buttons) do
             local plan = Rows.PlanFor(b.item)
             b.plan, b.sig = plan, sig(plan)
             if plan then
                 local v = Rows.Resolve(b.item.variants) or b.item.variants[1]
-                iconTex = iconTex or Compat.SpellTexture(v.id)
                 -- Icon and attributes are ready even while the group is closed, so opening it later changes only
                 -- the layout.
                 b.icon:SetTexture(Compat.SpellTexture(v.id))
+                b.tipName = v.name
                 setAttrs(b, plan)
                 if not folded and visible then
                     placed[#placed + 1] = { b = b, x = x }
@@ -252,12 +258,15 @@ function Rows.Apply()
             end
         end
 
-        -- The group icon: shown when the group is on in settings and has a spell to open.
+        -- The group button: shown when the group is on in settings and has a spell to open.
         local g = rf.cat
-        if visible and iconTex then
+        local hasSpell = false
+        for _, b in ipairs(rf.buttons) do if b.plan then hasSpell = true end end
+        if visible and hasSpell then
             slot = slot + 1
-            placeGroup(g, arc[slot] or arc[#arc])
-            g.icon:SetTexture(iconTex)
+            local spot = SPOTS[slot] or SPOTS[#SPOTS]
+            g:ClearAllPoints()
+            g:SetPoint("CENTER", SK.orb.rim, "CENTER", left and -spot[1] or spot[1], spot[2])
             g:Show()
         else
             g:Hide()
@@ -267,29 +276,24 @@ function Rows.Apply()
             rf:Hide()
         else
             local rowWidth = x - GAP
-            -- Mirror for the left: the row's right edge lines up with the block's right edge.
-            local function at(x0, w)
-                if left then return rowWidth - (x0 + w) end
-                return x0
-            end
             rf:ClearAllPoints()
             rf:SetSize(rowWidth, BTN)
+            -- Out beside the group button, on the side away from the orb.
             if left then
-                rf:SetPoint("TOPRIGHT", built, "TOPRIGHT", 0, -y)
+                rf:SetPoint("RIGHT", g, "LEFT", -(CAT_RING + 8), 0)
             else
-                rf:SetPoint("TOPLEFT", built, "TOPLEFT", 0, -y)
+                rf:SetPoint("LEFT", g, "RIGHT", CAT_RING + 8, 0)
             end
             for _, e in ipairs(placed) do
                 e.b:ClearAllPoints()
-                e.b:SetPoint("TOPLEFT", rf, "TOPLEFT", at(e.x, BTN), 0)
+                local at = left and (rowWidth - (e.x + BTN)) or e.x
+                e.b:SetPoint("TOPLEFT", rf, "TOPLEFT", at, 0)
                 e.b:Show()
             end
             rf:Show()
-            width = math.max(width, rowWidth)
-            y = y + BTN + GAP
         end
     end
-    built:SetSize(math.max(1, width), math.max(0, y - GAP))
+    built:SetSize(1, 1)
     Rows.Refresh()
 end
 
@@ -337,7 +341,7 @@ function SK.BuildRows()
 
     built = CreateFrame("Frame", "ShardkeeperRows", orb)
     Rows.built = built
-    built:SetPoint("TOPLEFT", orb, "BOTTOMLEFT", 0, -4)
+    built:SetPoint("TOPLEFT", orb, "TOPLEFT", 0, 0)
     rowList, buttons = {}, {}
     for _, row in ipairs(Spells.ROWS) do
         rowList[#rowList + 1] = buildRow(built, row)

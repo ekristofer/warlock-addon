@@ -23,24 +23,18 @@ Development
 
 ## Unreleased
 
-Groups
-- The three groups (Buffs, Demons, Utility) are now small round icons on the orb's rim, showing the icon of the group's first spell, instead of the big labelled boxes. Click one to open its spells in a row under the orb; click again to close it. The ring turns gold while a group is open, and hovering shows its name.
-- The groups start closed, so the widget is just the orb with three small icons. Which ones you open is remembered per character.
-- The spell rows now sit under the orb. "Rows open to" in the settings picks the side: right lines them up with the orb's left edge and puts the icons on the right, left mirrors both. The summon queue moves down under the open rows.
-- A group with no spell you know has no icon. Opening or closing a group waits until combat ends.
-
-Look (follows the design boards in `design/project/`)
-- The orb is now round: a dark rim, a ring of 36 small dots that light up as your soul bags fill, a purple core with soft highlights, the shard total with a SHARDS caption, and the bag and loose counts under it.
-- The Delete button is a flat red button with a light red border.
-- The stone gem is a round disc with a pale ring.
-- Spell buttons are round with a bronze ring, a dark ring and the spell icon cut round. The Healthstone count sits in a small dark badge, and the armour and demon glow is a gold ring.
-- The category buttons are gold-bordered, filled purple, red or green, with the name in capitals.
-- The summon queue has the board's look: a gold-bronze border, a dark header band with the title in gold, a class-coloured dot on each row, a purple Summon button, a quiet X and a "Clear all" link.
+Look (closer to the Main board in `design/project/`)
+- The orb ring is now a smooth purple arc (120 thin segments, from the top and clockwise) that fills with how full your soul bags are. The shard total is bigger, with a SHARDS caption.
+- The stone gem sits on the orb's lower right edge.
+- Under the orb: the soulstone line ("Soulstone · 24m" and "on yourself", or the stone in your bags, or none), a dark box with "In soul bag" and "Loose N / max M", and the red Delete button when you are over the limit, or a "Within limit" box when not.
+- The three group buttons (Buffs, Demons, Utility) are flat purple, red and green circles with a gold ring and a clean drawn symbol (shield, horns, gem). They sit just outside the orb's right edge so they never cover the shard count. "Rows open to: Left" puts them on the left.
+- The groups start closed. Click a group button and its spells open in a row out beside it; click again to close. The ring is brighter gold while open. Hovering a group or a spell shows its name. Opening or closing waits until combat ends. A group with no spell you know has no button.
+- Spell buttons are round with a bronze ring and the icon cut round; the Healthstone count sits in a small dark badge; the armour and demon glow is a gold ring.
+- The Delete button, the summon queue pop-up (gold-bronze border, header band, class-coloured dots, purple Summon button) and the stone gem follow the board's colours.
 
 Development
-- New `UI/Style.lua` (colours and drawn shapes; add it to the TOC load order, so restart the game). 8 new tests in `tests/test_style.lua`; 170 tests in total.
-- Group tests are in `tests/test_style.lua`; 170 tests in total.
-- Guesses, not yet seen in WoW Forever: where the icons sit on the rim (right: 35, 0 and -35 degrees; left: 195, 225 and 255), using a spell's icon for the group, the round mask texture path (`Interface\CharacterFrame\TempPortraitAlphaMask`), the ring's fullness from soul bag slots, and the highlight on hover.
+- New `UI/Style.lua` (colours and drawn shapes), so restart the game after copying. Look tests are in `tests/test_style.lua`; 174 tests in total.
+- Guesses, not yet seen in WoW Forever: the round mask texture (`Interface\CharacterFrame\TempPortraitAlphaMask`), the drawn symbols (the board has its own), the group button positions, and that the segment ring looks smooth.
 
 ## 0.5.0
 

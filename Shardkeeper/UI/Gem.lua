@@ -1,4 +1,4 @@
--- The stone gem on the orb's upper left edge. It tracks one chosen warlock stone (Healthstone, Soulstone,
+-- The stone gem on the orb's lower right edge. It tracks one chosen warlock stone (Healthstone, Soulstone,
 -- Spellstone or Firestone; `/sk gem <type>` picks it). Colours: green while our soulstone is on a target
 -- (soulstone only, with the minutes left), purple while the chosen stone is in the bags (with the count),
 -- grey when there is none. Left-click creates the chosen stone (a secure cast, so it is set out of combat).
@@ -8,9 +8,9 @@
 local ADDON, ns = ...
 local SK = ns.SK
 
-local GEM = 22
-local EDGE = 1                 -- width of the pale border, drawn around the coloured square
-local ORIGIN_X, ORIGIN_Y = 7, -7 -- the gem's top left corner, from the orb's top left corner: on the disc's upper left edge
+local GEM = 30
+local EDGE = 2                 -- width of the pale border, drawn around the coloured square
+local OFFSET_X, OFFSET_Y = 41, -46 -- the gem's centre, from the disc's centre: on its lower right edge, as on the board
 local BORDER = { 0.95, 0.85, 0.55 }
 local COLORS = {
     out  = { 0.2, 0.9, 0.3 },
@@ -27,6 +27,30 @@ local function describe(st)
     return "No " .. st.title .. " in your bags"
 end
 
+-- The two lines under the orb: "Soulstone · 24m" / "on yourself", in the state's colour.
+function SK.SetStoneText(st, stone)
+    local orb = SK.orb
+    if not orb then return end
+    local c, title, sub = COLORS[st.state], nil, nil
+    if st.state == "out" then
+        local me = UnitName and UnitName("player")
+        title = "Soulstone \194\183 " .. st.minutes .. "m"
+        sub = "on " .. ((st.target == me or st.target == "yourself") and "yourself" or st.target)
+        c = { 0.65, 0.94, 0.69 }
+    elseif st.state == "bag" then
+        title = stone.title .. " \194\183 " .. st.count
+        sub = "in your bags"
+        c = { 0.85, 0.7, 1 }
+    else
+        title = stone.title .. " \194\183 none"
+        sub = "left-click the gem to create one"
+        c = { 0.6, 0.6, 0.6 }
+    end
+    orb.stoneTitle:SetText(title)
+    orb.stoneTitle:SetTextColor(c[1], c[2], c[3], 1)
+    orb.stoneSub:SetText(sub)
+end
+
 function SK.BuildGem(orb)
     if SK.gem then return SK.gem end
 
@@ -34,7 +58,7 @@ function SK.BuildGem(orb)
     -- above the orb and the rows, so nothing drawn over it can take its clicks or its colour.
     local g = SK.Rows.NewSecureButton(orb, "ShardkeeperGem")
     g:SetSize(GEM, GEM)
-    g:SetPoint("TOPLEFT", orb, "TOPLEFT", ORIGIN_X, ORIGIN_Y)
+    g:SetPoint("CENTER", orb.rim, "CENTER", OFFSET_X, OFFSET_Y)
     g:SetFrameStrata("HIGH")
     g:SetFrameLevel(orb:GetFrameLevel() + 20)
     g:EnableMouse(true)
@@ -103,6 +127,7 @@ function SK.UpdateGem()
     end
     st.title = stone.title
     g.status = st
+    SK.SetStoneText(st, stone)
     if st.expiredOn and SK.db.notify.soulstoneExpired then
         SK.Print("your soulstone on " .. st.expiredOn .. " has run out")
     end

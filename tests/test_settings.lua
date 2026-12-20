@@ -197,13 +197,20 @@ test("the row size is a scale of the whole block", function()
     eq(Mock.protectedWrites, 0)
 end)
 
-test("rows open to the left, mirrored, from the orb's left edge", function()
+test("rows open to the left: the group buttons and the rows are mirrored", function()
+    Mock.spells[28176] = "Fel Armor"
+    Mock.Fire("SPELLS_CHANGED")
     local w = win()
+    local rf = SK.Rows.rows[1]
     Mock.Click(w.c.open[2].b)
     eq(SK.db.rows.open, "left")
-    eq(ShardkeeperRows:GetPoint(1), "TOPRIGHT")
+    local _, _, _, x = rf.cat:GetPoint()
+    check(x < 0, "group button on the orb's left")
+    eq(rf:GetPoint(1), "RIGHT", "the row runs out to the left")
     Mock.Click(w.c.open[1].b)
-    eq(ShardkeeperRows:GetPoint(1), "TOPLEFT")
+    _, _, _, x = rf.cat:GetPoint()
+    check(x > 0, "back on the right")
+    eq(rf:GetPoint(1), "LEFT")
 end)
 
 test("a size or direction change in combat waits until combat ends", function()
@@ -286,7 +293,7 @@ end)
 
 test("fade: the orb stays solid while the mouse is over one of its rows", function()
     SK.db.fade = true
-    Mock.mouseOver = ShardkeeperRows
+    Mock.mouseOver = SK.Rows.rows[1]
     SK.UpdateFade()
     eq(SK.orb:GetAlpha(), 1, "a row counts as the orb")
     Mock.mouseOver = nil
