@@ -121,10 +121,11 @@ groupTest("clicking a group button opens its spells beside it, and again closes 
     Mock.Click(demons.cat)
     check(demons.buttons[1]:IsShown(), "Imp shown")
     eq(SK.db.folded.demons, false)
-    local p, rel, relPoint = demons:GetPoint()
-    eq(p, "LEFT")
-    eq(rel, demons.cat, "anchored to its own button")
-    eq(relPoint, "RIGHT")
+    local p, rel, relPoint, x = demons:GetPoint()
+    eq(p, "TOPLEFT")
+    eq(rel, ShardkeeperRows, "anchored to the rows frame, never to the group button")
+    local _, _, _, cx = demons.cat:GetPoint()
+    check(x > cx + 20 and x < cx + 40, "starts just beyond the group button (orb-relative offsets)")
     Mock.Click(demons.cat)
     check(not demons.buttons[1]:IsShown(), "closed again")
 end)
@@ -182,4 +183,59 @@ end)
 groupTest("the summon queue sits under the orb", function()
     local _, rel = SK.Queue.frame:GetPoint()
     eq(rel, SK.orb)
+end)
+
+-- The game refuses to anchor a protected frame (one holding secure buttons) to a texture or to a plain frame such as a
+-- group button. The mock raises the same error, so these tests fail if the addon ever does it again.
+
+test("the mock refuses to anchor a protected frame to a texture or to a plain sibling", function()
+    local parent = CreateFrame("Frame", nil, UIParent)
+    local secure = CreateFrame("Button", nil, parent, "SecureUnitButtonTemplate")
+    local plain = CreateFrame("Frame", nil, UIParent)
+    local tex = parent:CreateTexture()
+    check(not pcall(secure.SetPoint, secure, "CENTER", tex, "CENTER", 0, 0), "texture refused")
+    check(not pcall(secure.SetPoint, secure, "CENTER", plain, "CENTER", 0, 0), "plain frame refused")
+    check(pcall(secure.SetPoint, secure, "CENTER", parent, "CENTER", 0, 0), "its parent is fine")
+    check(pcall(secure.SetPoint, secure, "CENTER", UIParent, "CENTER", 0, 0), "UIParent is fine")
+    local holder = CreateFrame("Frame", nil, parent)
+    CreateFrame("Button", nil, holder, "SecureUnitButtonTemplate")
+    check(not pcall(holder.SetPoint, holder, "CENTER", plain, "CENTER", 0, 0), "a frame holding a secure button counts too")
+end)
+
+groupTest("laying out the rows anchors no protected frame to a region, whatever the side or size", function()
+    closeAll()
+    for _, rf in ipairs(SK.Rows.rows) do Mock.Click(rf.cat) end
+    for _, side in ipairs({ "right", "left" }) do
+        for _, size in ipairs({ 80, 100, 125 }) do
+            SK.db.rows.open, SK.db.rows.size = side, size
+            SK.Rows.Apply()
+            eq(SK.Rows.lastError, nil, side .. " " .. size)
+        end
+    end
+end)
+
+groupTest("a bag or aura update that changes nothing does not lay the rows out again", function()
+    closeAll()
+    local calls, apply = 0, SK.Rows.Apply
+    SK.Rows.Apply = function(...) calls = calls + 1 return apply(...) end
+    for _ = 1, 20 do
+        Mock.Fire("BAG_UPDATE", 0)
+        Mock.Fire("UNIT_AURA", "player")
+    end
+    SK.Rows.Apply = apply
+    eq(calls, 0)
+end)
+
+groupTest("a failed layout does not make every later event run it again", function()
+    closeAll()
+    local calls, apply = 0, SK.Rows.Apply
+    local real = ShardkeeperRows.SetPoint
+    ShardkeeperRows.SetPoint = function() error("boom") end
+    SK.Rows.Apply()
+    ShardkeeperRows.SetPoint = real
+    check(SK.Rows.lastError ~= nil, "the failure is kept")
+    SK.Rows.Apply = function(...) calls = calls + 1 return apply(...) end
+    for _ = 1, 10 do Mock.Fire("BAG_UPDATE", 0) end
+    SK.Rows.Apply = apply
+    eq(calls, 0)
 end)

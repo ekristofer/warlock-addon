@@ -206,11 +206,11 @@ test("rows open to the left: the group buttons and the rows are mirrored", funct
     eq(SK.db.rows.open, "left")
     local _, _, _, x = rf.cat:GetPoint()
     check(x < 0, "group button on the orb's left")
-    eq(rf:GetPoint(1), "RIGHT", "the row runs out to the left")
+    eq(rf:GetPoint(1), "TOPRIGHT", "the row runs out to the left")
     Mock.Click(w.c.open[1].b)
     _, _, _, x = rf.cat:GetPoint()
     check(x > 0, "back on the right")
-    eq(rf:GetPoint(1), "LEFT")
+    eq(rf:GetPoint(1), "TOPLEFT")
 end)
 
 test("a size or direction change in combat waits until combat ends", function()

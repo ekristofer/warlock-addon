@@ -58,7 +58,9 @@ function SK.BuildGem(orb)
     -- above the orb and the rows, so nothing drawn over it can take its clicks or its colour.
     local g = SK.Rows.NewSecureButton(orb, "ShardkeeperGem")
     g:SetSize(GEM, GEM)
-    g:SetPoint("CENTER", orb.rim, "CENTER", OFFSET_X, OFFSET_Y)
+    -- The gem is a secure (protected) button, so it is anchored to the orb frame itself, never to a texture on it: the
+    -- game refuses that. The disc's centre is (60, -60) from the orb's top left corner.
+    g:SetPoint("CENTER", orb, "TOPLEFT", 60 + OFFSET_X, -60 + OFFSET_Y)
     g:SetFrameStrata("HIGH")
     g:SetFrameLevel(orb:GetFrameLevel() + 20)
     g:EnableMouse(true)
