@@ -89,12 +89,30 @@ test("changing the stone in combat waits until combat ends", function()
     eq(SK.gem:GetAttribute("spell1"), "Create Healthstone", "changed when combat ends")
 end)
 
-test("right-click sets no action and says that settings come in 0.5", function()
+test("the gem has no Lua click handler, like the spell buttons, and no right-click action yet", function()
     Mock.spells[693] = "Create Soulstone"
     SK.SetGemStone("soulstone")
-    SK.gem.scripts.OnClick(SK.gem, "RightButton")
+    eq(SK.gem.scripts.OnClick, nil, "a Lua OnClick on a secure button is what the rows do not have")
     eq(SK.gem:GetAttribute("type2"), nil, "no secure right-click action")
-    check(lastPrint():find("0.5", 1, true), "says settings come in 0.5")
+end)
+
+test("the gem's left click uses the same attributes as the spell button for the same spell", function()
+    Mock.spells[693] = "Create Soulstone"
+    Mock.Fire("SPELLS_CHANGED")
+    SK.SetGemStone("soulstone")
+    local rowBtn
+    for _, rf in ipairs(SK.Rows.rows) do
+        for _, b in ipairs(rf.buttons) do
+            for _, v in ipairs(b.item.variants) do
+                if v.id == 693 then rowBtn = b end
+            end
+        end
+    end
+    check(rowBtn ~= nil, "the Create Soulstone row button exists")
+    eq(SK.gem.template, rowBtn.template, "same template")
+    for _, k in ipairs({ "type", "spell", "type1", "spell1", "helpbutton1", "type2", "spell2", "item1" }) do
+        eq(SK.gem:GetAttribute(k), rowBtn:GetAttribute(k), k)
+    end
 end)
 
 test("the gem follows the stone when a spell is learned", function()

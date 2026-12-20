@@ -2,7 +2,7 @@
 -- Spellstone or Firestone; `/sk gem <type>` picks it). Colours: green while our soulstone is on a target
 -- (soulstone only, with the minutes left), purple while the chosen stone is in the bags (with the count),
 -- grey when there is none. Left-click creates the chosen stone (a secure cast, so it is set out of combat).
--- Right-click will open settings in step 0.5; for now it only says so.
+-- Right-click will open settings in step 0.5; for now it does nothing (the tooltip says so).
 
 local ADDON, ns = ...
 local SK = ns.SK
@@ -29,15 +29,14 @@ end
 function SK.BuildGem(orb)
     if SK.gem then return SK.gem end
 
-    -- A secure unit button, like the spell rows: the left click's spell is set by SK.ApplyGem. It sits
+    -- A secure unit button, built the same way as the spell rows: the left click's spell is set by SK.ApplyGem. It sits
     -- above the orb and the rows, so nothing drawn over it can take its clicks or its colour.
-    local g = CreateFrame("Button", "ShardkeeperGem", orb, "SecureUnitButtonTemplate")
+    local g = SK.Rows.NewSecureButton(orb, "ShardkeeperGem")
     g:SetSize(GEM, GEM)
     g:SetPoint("TOPLEFT", orb, "TOPLEFT", ORIGIN_X, ORIGIN_Y)
     g:SetFrameStrata("HIGH")
     g:SetFrameLevel(orb:GetFrameLevel() + 20)
     g:EnableMouse(true)
-    g:RegisterForClicks("AnyUp")
 
     g.border = g:CreateTexture(nil, "BACKGROUND")
     g.border:SetPoint("TOPLEFT", g, "TOPLEFT", -EDGE, EDGE)
@@ -64,11 +63,6 @@ function SK.BuildGem(orb)
         GameTooltip:Show()
     end)
     g:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    g:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then
-            SK.Print("settings come in 0.5. For now choose the stone with /sk gem healthstone, soulstone, spellstone or firestone.")
-        end
-    end)
 
     SK.gem = g
     SK.UpdateGem()
@@ -83,11 +77,8 @@ function SK.ApplyGem()
     if not g or InCombatLockdown() then return end
     local spell = SK.Stones.CreateName(SK.Stones.Get(SK.Stones.Choice()))
     g.spellName = spell
-    g:SetAttribute("type", spell and "spell" or nil)
-    g:SetAttribute("spell", spell)
-    g:SetAttribute("type1", spell and "spell" or nil)
-    g:SetAttribute("spell1", spell)
-    g:SetAttribute("helpbutton1", spell and "spell1" or nil)
+    -- The same attribute setup as the spell buttons (Rows.lua), so a click casts the same way.
+    SK.Rows.SetAttrs(g, spell and { type = "spell", spell = spell } or {})
 end
 
 -- Redraws the gem from the chosen stone and the bags. Called from SK.Refresh, after a cast, and on

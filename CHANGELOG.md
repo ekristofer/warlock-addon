@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2
+
+Stone gem
+- The gem's left click now casts the stone the same way the spell buttons do. The gem had its own click handler on top of the secure button, which the spell buttons do not have; that handler is gone. The gem and the spell buttons now share one button builder and one attribute setup (`UI/Rows.lua`), so they cannot drift apart again.
+- Right-click on the gem does nothing for now; the tooltip says settings come in 0.5.
+
+Development
+- 4 new tests in `tests/test_gem.lua`; 92 tests in total. One test checks that the gem's attributes match the Create Soulstone button's.
+
 ## 0.3.1
 
 Stone gem
