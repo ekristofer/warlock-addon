@@ -16,13 +16,14 @@ Shardkeeper is one small, movable widget: a soul shard orb with your stones and 
 
 ## Features
 
-- **Shard orb**: your total soul shards in the middle, and a ring that fills as your soul bag fills. Hover it for the soul bag and loose counts.
+- **Shard orb**: your total soul shards in the middle, and a ring cut into one section per soul bag slot, so you can see how many more fit. With no soul bag, the ring fills toward a goal you set (10 by default). Hover it for the soul bag and loose counts, health, mana and spell power (general, shadow and fire).
+- **Inner ring** (optional): a thin ring inside the orb for your mana, your health, or both (health on the left half, mana on the right).
 - **Loose-shard limit**: set how many shards may sit outside soul bags. Over the limit, the count turns red and a **Delete** button removes the extra, one shard per click. Shards in a soul bag are never touched.
 - **Stone gem** on the orb's edge: green with the minutes left while your soulstone is on someone (and on whom), purple when one is in your bags ("ready"), grey when you need to make one ("not made"). Left-click uses one (a Soulstone goes on your friendly target, or on you), right-click makes one; `/sk gem` picks which stone it tracks (Soulstone, Healthstone, Spellstone or Firestone).
 - **Buffs, Demons, Utility**: three small round buttons just outside the orb. Click one to open its spells in a row beside it:
   - Buffs: your best armour (Fel Armor, Demon Armor or Demon Skin; pulses amber when it is missing), Unending Breath, Detect Invisibility, Shadow Ward, Soul Link.
   - Demons: every demon you know, the one you have out glows gold. Right-click summons with Fel Domination.
-  - Utility: Healthstone, Soulstone, Spellstone or Firestone (each shows your count; left-click uses one, or makes one when you have none; right-click makes one), Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Banish, Enslave Demon and your mount.
+  - Utility: Healthstone, Soulstone, Spellstone or Firestone (each shows your count; left-click uses one, or makes one when you have none; right-click makes one), Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Track Demons, Banish, Enslave Demon and your mount.
   - Only spells you know are shown, at their best rank. Spells that lack a reagent or are on cooldown are dimmed.
 - **Summon queue**: when someone in your group types a keyword such as `123`, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you.
 - **Settings window**, a **minimap button** and `/sk`.

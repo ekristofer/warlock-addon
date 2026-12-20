@@ -1,5 +1,13 @@
 # Shardkeeper
 
+## 1.0.0-beta8
+
+**New**
+- The orb's ring has one section per soul bag slot; with no soul bag it fills toward a goal you set.
+- Optional inner ring for mana, health, or both (split in half).
+- Hover the orb for health, mana and spell power (general, shadow, fire).
+- A new look for the settings window: gold border, two columns, nicer buttons.
+
 ## 1.0.0-beta7
 
 **Changed**

@@ -21,7 +21,7 @@ Shardkeeper/            the addon; the only folder that ships
   Core/                 settings, events, slash command (/sk), shard logic
   UI/                   frames and widgets (the orb)
   Features/             larger features (the summon queue)
-  Media/                textures: Icon.tga, and the smooth round art (Circle, Ring, RingHalf, Core, Glow, symbols)
+  Media/                textures: Icon.tga, and the smooth round art (Circle, Ring, RingHalf, Thin, ThinHalf, Tick, Core, Glow, symbols)
 tools/                  never shipped; make_art.py redraws Media/*.tga (python3 -I tools/make_art.py, needs Pillow)
 tests/                  never shipped
   wow_mock.lua          stand-in for the WoW client
@@ -42,6 +42,7 @@ What we learned in game. Check these before writing code that touches the client
 - **A protected frame can only be anchored to its own ancestors, UIParent or other protected frames** (Kristofer's in-game error, 0.5.2: `Cannot anchor protected frames to regions`, 100 times). Protected means a secure template, or a frame that holds one (the orb, `ShardkeeperRows`, a row frame). Never anchor those to a texture, a font string or a plain frame such as a group button; anchor to the orb frame (or `ShardkeeperRows`, which sits on it) with offsets worked out in Lua, and divide offsets by a scaled frame's scale. Plain frames (the group buttons) may be anchored to anything. The mock raises this same error.
 - **Interface 16001** is WoW Forever (confirmed by Kristofer). It is a modern-API client: Telegnome there uses `BackdropTemplate`, and Shardkeeper uses `C_Container`.
 - **`GetSpellInfo` is nil** (Kristofer's in-game error, 2026-12-20, build 0.2.0: `Rows.lua:23: attempt to call a nil value`). The namespaced functions are used instead. Never call spell, buff or item functions directly: go through `SK.Compat` (`Core/Compat.lua`), which prefers `C_Spell`, `C_SpellBook`, `C_UnitAuras` and `C_Item` and falls back to the old globals. It returns nil, false or 0 and never raises when neither exists. Other old globals (`UnitBuff`, `GetSpellTexture`, `GetItemCount`, `IsSpellKnown`) are not confirmed missing or present here; `/sk rows` prints which function each lookup uses.
+- **New art files need a restart too**: a new `Media/*.tga` is not found until the game starts again (like new Lua files).
 - **`/reload` does not read new files.** The game reads the TOC's file list when it starts or when you return to the character screen. After adding or removing a file, or changing the TOC, quit and restart the game. A new `Core.lua` next to an old file list fails at login (the exact failure of the first 0.2.0 test). `/reload` is fine when only existing files changed.
 - **Soul shards do not stack** (reported from play, relayed by the coordinator). The shard code still counts `stackCount`, so it works either way.
 - **One item delete per click goes through** (PR #5: the game removed one shard per click while the addon reported all of them). Since 1.0 Delete is honestly one shard per click ("Delete 1 of 3"). A delete is not trusted at once: it waits for the next bag update (or a rescan after `Shards.CONFIRM_SECS`) to show the shard gone. Trust the rescan, never the call.

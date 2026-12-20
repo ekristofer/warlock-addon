@@ -18,6 +18,9 @@ Style.ART = {
     ringHalf = MEDIA .. "RingHalf", -- its right half, turned to fill the ring (see UI/Orb.lua)
     core = MEDIA .. "Core",         -- the orb's purple core with the board's gradient, in its own colours
     glow = MEDIA .. "Glow",         -- a soft halo (armour missing, demon out)
+    thin = MEDIA .. "Thin",         -- the inner gauge's thinner band (health, mana)
+    thinHalf = MEDIA .. "ThinHalf", -- its right half, turned like the ring's
+    tick = MEDIA .. "Tick",         -- a short rounded bar: the gaps between the ring's sections
     shield = MEDIA .. "Shield", horns = MEDIA .. "Horns", gem = MEDIA .. "Gem", -- the board's symbols
 }
 Style.MASK = Style.ART.circle
@@ -54,6 +57,11 @@ Style.C = {
     panelBg  = hex("15100c"),
     panelHead = hex("2c2016"),
     divider  = hex("2a2017"),
+    health   = hex("6fd47f"), -- the inner gauge
+    healthOff = hex("24402a"),
+    mana     = hex("5aa6ff"),
+    manaOff  = hex("1f2a4a"),
+    gaugeOff = hex("2a2236"), -- the inner gauge's empty band
 }
 -- Category button fills (Main board: Buffs, Demons, Utility).
 Style.CATEGORY = { buffs = hex("4a2f6b"), demons = hex("6b2f2f"), utility = hex("2f5a3a") }
@@ -129,6 +137,12 @@ function Style.Box(frame, border, fill, inset, fillAlpha)
     frame.fill = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
     frame.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
     frame.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+    frame.fill:SetColorTexture(fill[1], fill[2], fill[3], fillAlpha or fill[4] or 1)
+end
+
+-- Repaints a Style.Box (or a Style.Button) in new colours.
+function Style.SetBox(frame, border, fill, fillAlpha)
+    frame.border:SetColorTexture(border[1], border[2], border[3], border[4] or 1)
     frame.fill:SetColorTexture(fill[1], fill[2], fill[3], fillAlpha or fill[4] or 1)
 end
 

@@ -230,6 +230,41 @@ function Compat.HasBuff(name)
     return nil
 end
 
+-- The player's health or mana as current, most, or nil, "secret" when the game hides it (in combat it may) and nil
+-- when this client can't tell. kind is "health" or "mana".
+function Compat.Vital(kind)
+    local cur, max
+    if kind == "health" then
+        if not (UnitHealth and UnitHealthMax) then return nil end
+        cur, max = UnitHealth("player"), UnitHealthMax("player")
+    else
+        if not (UnitPower and UnitPowerMax) then return nil end
+        cur, max = UnitPower("player", 0), UnitPowerMax("player", 0) -- 0: mana
+    end
+    if Secret(cur) or Secret(max) then return nil, "secret" end
+    if type(cur) ~= "number" or type(max) ~= "number" then return nil end
+    return cur, max
+end
+
+-- Spell damage bonus ("spell power") for a school: 2 holy, 3 fire, 4 nature, 5 frost, 6 shadow, 7 arcane. With no
+-- school, the general bonus: the lowest of those six, the part every school gets. nil, "secret" when hidden; nil when
+-- this client has no GetSpellBonusDamage.
+function Compat.SpellPower(school)
+    if not GetSpellBonusDamage then return nil end
+    if school then
+        local v = GetSpellBonusDamage(school)
+        if Secret(v) then return nil, "secret" end
+        return type(v) == "number" and v or nil
+    end
+    local low
+    for s = 2, 7 do
+        local v, why = Compat.SpellPower(s)
+        if why then return nil, why end
+        if v and (not low or v < low) then low = v end
+    end
+    return low
+end
+
 -- The creature family of the active pet, or nil.
 -- The second result is "secret" when the game hides the answer in combat; the caller keeps what it showed.
 function Compat.PetFamily()

@@ -19,6 +19,37 @@ local AMBER = { 1, 0.7, 0.2 }
 local WHITE = SK.Style and SK.Style.C.orbText or { 0.95, 0.92, 1 }
 local FADED = 0.35
 local CONFIRM_SECS = 5  -- how long the "really delete" state waits for the second click
+-- Sections (1.0.0-beta8): dark ticks cut the ring into one section per soul bag slot (or per shard of the goal). Past
+-- MAX_TICKS the sections would be slivers, so the ring stays smooth.
+local MAX_TICKS = 32
+local TICK_W, TICK_H = 3, 8      -- a tick across the ring band (55 to 60), a little longer so it cuts cleanly
+local TICK_R = 57.5              -- the band's middle, from the orb's centre
+-- The inner gauge: the thin band (Media/Thin) 94 across, from 43 to 47, inside the dark line.
+local GAUGE = 94
+
+-- Turns a half ring so its arc (on the right of the circle as drawn) covers deg to deg + 180, clockwise from the top.
+-- Seen through the half of the orb its frame clips to, that lights one end of the half: see SK.UpdateRing.
+local function turn(t, deg)
+    t:SetRotation(-math.rad(deg)) -- the game turns counter-clockwise for a positive angle
+    t.turned = deg
+    t:Show()
+end
+
+-- Two clipped half rings of art `kind`, `size` across, centred on the orb's disc: { right, left }.
+local function halfRings(f, kind, size, c)
+    local list = {}
+    for i, side in ipairs({ "right", "left" }) do
+        local clip = CreateFrame("Frame", nil, f)
+        clip:SetSize(SIZE / 2, SIZE)
+        clip:SetPoint("TOPLEFT", f, "TOPLEFT", side == "right" and SIZE / 2 or 0, 0)
+        if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+        local t = SK.Style.Disc(clip, "BACKGROUND", 0, size, c, 1, kind)
+        t:SetPoint("CENTER", f, "TOPLEFT", SIZE / 2, -SIZE / 2)
+        t:Hide()
+        list[i] = t
+    end
+    return list
+end
 
 local function plural(n, word)
     return n .. " " .. word .. (n == 1 and "" or "s")
@@ -120,18 +151,37 @@ function SK.BuildOrb()
     f.rim = Style.Disc(f, "BACKGROUND", -4, SIZE, C.ringOff, 1, "ring")
     f.rim:SetPoint("TOP", f, "TOP", 0, 0)
     -- The lit part: a half ring in each half of the orb, clipped to that half and turned (SK.UpdateRing).
-    f.halves = {}
-    for i, side in ipairs({ "right", "left" }) do
-        local clip = CreateFrame("Frame", nil, f)
-        clip:SetSize(SIZE / 2, SIZE)
-        clip:SetPoint("TOPLEFT", f, "TOPLEFT", side == "right" and SIZE / 2 or 0, 0)
-        if clip.SetClipsChildren then clip:SetClipsChildren(true) end
-        local t = Style.Disc(clip, "BACKGROUND", 0, SIZE, C.ringOn, 1, "ringHalf")
-        t:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
-        t:Hide()
-        f.halves[i] = t
-    end
+    f.halves = halfRings(f, "ringHalf", SIZE, C.ringOn)
     f.canClip = f.halves[1]:GetParent().SetClipsChildren ~= nil and f.halves[1].SetRotation ~= nil
+    -- The section ticks, in the dark line's colour, on a layer above the lit halves.
+    f.tickLayer = CreateFrame("Frame", nil, f)
+    f.tickLayer:SetAllPoints(f)
+    f.ticks = {}
+    for i = 1, MAX_TICKS do
+        local t = f.tickLayer:CreateTexture(nil, "ARTWORK")
+        t:SetSize(TICK_W, TICK_H)
+        Style.Art(t, "tick")
+        Style.Paint(t, C.edge)
+        t:Hide()
+        f.ticks[i] = t
+    end
+    -- The inner gauge (settings: none, mana, health or both): a dim full band, and two clipped turned halves.
+    f.gaugeBack = Style.Disc(f, "ARTWORK", 0, GAUGE, C.gaugeOff, 1, "thin")
+    f.gaugeBack:SetPoint("CENTER", f, "TOPLEFT", SIZE / 2, -SIZE / 2)
+    f.gaugeBack:Hide()
+    f.gauge = halfRings(f, "thinHalf", GAUGE, C.mana)
+    -- Drawn back to front: the lit ring halves and the gauge halves, then the ticks over both.
+    f.tickLayer:SetFrameLevel(f:GetFrameLevel() + 3)
+    f.gaugeTicks = {}
+    for i = 1, 2 do -- top and bottom, between health and mana when both show
+        local t = f.tickLayer:CreateTexture(nil, "ARTWORK")
+        t:SetSize(TICK_W + 1, TICK_H)
+        Style.Art(t, "tick")
+        Style.Paint(t, C.edge)
+        t:SetPoint("CENTER", f, "TOPLEFT", SIZE / 2, -SIZE / 2 + (i == 1 and 45 or -45))
+        t:Hide()
+        f.gaugeTicks[i] = t
+    end
     f.disc = Style.Disc(f, "BACKGROUND", -2, INNER, C.edge)
     f.disc:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
     -- The core: the board's radial gradient, pre-drawn smooth in Media/Core with its own colours.
@@ -173,16 +223,38 @@ function SK.BuildOrb()
     return f
 end
 
--- The orb's tooltip: a title, then label, value and the value's colour. The counts the board showed under the orb.
+-- The orb's tooltip: a title, then label, value and the value's colour. The counts the board showed under the orb,
+-- then health, mana and spell power (general, shadow, fire: gear often adds to one school only). A value the game
+-- hides in combat reads "hidden"; one this client can't give is left out.
 function SK.OrbTooltip()
     local scan = SK.lastScan or Shards.Scan()
     local over = scan.loose > SK.db.limit
     local plain, good, bad = { 0.91, 0.89, 0.84 }, { 0.65, 0.94, 0.69 }, { 1, 0.54, 0.48 }
-    return {
+    local C = SK.Style.C
+    local lines = {
         { "Shardkeeper" },
-        { "In soul bag", tostring(scan.soul), plain },
+        { "In soul bag", scan.room > 0 and ("%d of %d"):format(scan.soul, scan.room) or tostring(scan.soul), plain },
         { "Loose", ("%d / max %d"):format(scan.loose, SK.db.limit), over and bad or good },
     }
+    local Compat = SK.Compat
+    for _, v in ipairs({ { "Health", "health", C.health }, { "Mana", "mana", C.mana } }) do
+        local cur, max = Compat.Vital(v[2])
+        if cur then
+            lines[#lines + 1] = { v[1], ("%d / %d"):format(cur, max), v[3] }
+        elseif max == "secret" then
+            lines[#lines + 1] = { v[1], "hidden", plain }
+        end
+    end
+    local power = { 0.84, 0.72, 1 }
+    for _, v in ipairs({ { "Spell power", nil, plain }, { "Shadow spell power", 6, power }, { "Fire spell power", 3, { 1, 0.7, 0.48 } } }) do
+        local n, why = Compat.SpellPower(v[2])
+        if n then
+            lines[#lines + 1] = { v[1], "+" .. n, v[3] }
+        elseif why == "secret" then
+            lines[#lines + 1] = { v[1], "hidden", plain }
+        end
+    end
+    return lines
 end
 
 function SK.SavePosition(f)
@@ -191,14 +263,29 @@ function SK.SavePosition(f)
     SK.db.pos = { point = point, relPoint = relPoint, x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
 end
 
--- Lights the ring: the share of the soul bags that is full, from the top and clockwise. Drawing only. Each half ring
--- shows its arc on the right of the circle; turned clockwise by (angle - 180) degrees and seen only through its half
--- of the orb, the right one lights 0 to angle (up to half full) and the left one 180 to angle (past half full).
--- Without clipping or turning on this client the whole ring brightens with the share instead.
-function SK.UpdateRing(orb, soul, capacity)
+-- Lights the ring: the share that is full, from the top and clockwise. Drawing only. Each half ring shows its arc on
+-- the right of the circle; turned clockwise by (angle - 180) degrees and seen only through its half of the orb, the
+-- right one lights 0 to angle (up to half full) and the left one 180 to angle (past half full). With sections set, n
+-- dark ticks cut it into n sections (none past MAX_TICKS, or below 2). Without clipping or turning on this client the
+-- whole ring brightens with the share instead, and there are no ticks.
+function SK.UpdateRing(orb, soul, capacity, sections)
     local share = 0
     if capacity > 0 then share = math.max(0, math.min(1, soul / capacity)) end
     orb.fill = share
+    local n = (sections and orb.canClip and capacity >= 2 and capacity <= MAX_TICKS) and capacity or 0
+    orb.sections = n
+    for i, t in ipairs(orb.ticks) do
+        if i <= n then
+            local deg = (i - 1) * 360 / n
+            local r = math.rad(deg)
+            t:ClearAllPoints()
+            t:SetPoint("CENTER", orb, "TOPLEFT", SIZE / 2 + TICK_R * math.sin(r), -SIZE / 2 + TICK_R * math.cos(r))
+            t:SetRotation(-r)
+            t:Show()
+        else
+            t:Hide()
+        end
+    end
     local right, left = orb.halves[1], orb.halves[2]
     if not orb.canClip then
         local a, b = SK.Style.C.ringOff, SK.Style.C.ringOn
@@ -208,11 +295,6 @@ function SK.UpdateRing(orb, soul, capacity)
         return
     end
     local angle = share * 360
-    local function turn(t, deg)
-        t:SetRotation(-math.rad(deg)) -- the game turns counter-clockwise for a positive angle
-        t.turned = deg
-        t:Show()
-    end
     if share <= 0 then
         right:Hide()
         left:Hide()
@@ -222,6 +304,61 @@ function SK.UpdateRing(orb, soul, capacity)
     else
         turn(right, 0)
         turn(left, math.min(angle, 360) - 180)
+    end
+end
+
+-- What the inner gauge last showed, per kind (a share 0..1), kept while the game hides health or mana in combat.
+local lastShare = {}
+function SK.ForgetGauge() lastShare = {} end
+local function share(kind)
+    local cur, max = SK.Compat.Vital(kind)
+    if cur and max > 0 then lastShare[kind] = math.max(0, math.min(1, cur / max)) end
+    return lastShare[kind]
+end
+
+-- The inner gauge, from the setting: nothing; mana or health as a full thin ring, lit clockwise from the top; or both,
+-- split in half: health fills the left half and mana the right half, each from the bottom up. A value the game hides
+-- (in combat) keeps the look it had until it can be read again. Drawing only, safe in combat.
+function SK.UpdateGauge()
+    local orb = SK.orb
+    if not orb then return end
+    local mode = SK.db.ring.inner
+    local right, left = orb.gauge[1], orb.gauge[2]
+    local C = SK.Style.C
+    orb.gaugeMode = mode
+    if mode == "none" or not orb.canClip then
+        orb.gaugeBack:Hide()
+        right:Hide()
+        left:Hide()
+        for _, t in ipairs(orb.gaugeTicks) do t:Hide() end
+        return
+    end
+    orb.gaugeBack:Show()
+    for _, t in ipairs(orb.gaugeTicks) do t:SetShown(mode == "both") end
+    if mode == "both" then
+        local h, m = share("health"), share("mana")
+        orb.gaugeShare = { health = h, mana = m }
+        SK.Style.Paint(left, C.health)
+        SK.Style.Paint(right, C.mana)
+        -- Left half from the bottom (180) up to 180 + 180h; right half from the bottom up to 180 - 180m.
+        if h and h > 0 then turn(left, 180 * h) else left:Hide() end
+        if m and m > 0 then turn(right, 180 - 180 * m) else right:Hide() end
+        return
+    end
+    local p = share(mode)
+    orb.gaugeShare = { [mode] = p }
+    local c = mode == "health" and C.health or C.mana
+    SK.Style.Paint(right, c)
+    SK.Style.Paint(left, c)
+    if not p or p <= 0 then
+        right:Hide()
+        left:Hide()
+    elseif p <= 0.5 then
+        turn(right, 360 * p - 180)
+        left:Hide()
+    else
+        turn(right, 0)
+        turn(left, 360 * p - 180)
     end
 end
 
@@ -235,7 +372,17 @@ function SK.Refresh()
 
     SK.lastScan = scan
     orb.total:SetText(tostring(scan.total))
-    SK.UpdateRing(orb, scan.soul, scan.room)
+    -- The ring: how full the soul bags are, one section per slot. With no soul bag it fills toward the goal from the
+    -- settings, one section per shard of it, and the caption says "of 10"; with no goal it stays empty.
+    local ring = SK.db.ring
+    if scan.room > 0 or ring.goal <= 0 then
+        SK.UpdateRing(orb, scan.soul, scan.room, ring.sections)
+        orb.caption:SetText("SHARDS")
+    else
+        SK.UpdateRing(orb, scan.total, ring.goal, ring.sections)
+        orb.caption:SetText("OF " .. ring.goal)
+    end
+    SK.UpdateGauge()
 
     -- Under the warning level the total is amber. Over the limit it is red, which wins.
     local low = delete.warn and scan.total < delete.warnBelow
@@ -315,3 +462,14 @@ function SK.DeleteClicked()
     end
     SK.Refresh()
 end
+
+-- Health and mana for the inner gauge. Only the player's own; nothing to do while the gauge is off.
+local vitals = CreateFrame("Frame")
+for _, ev in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "PLAYER_REGEN_ENABLED" }) do
+    vitals:RegisterEvent(ev)
+end
+vitals:SetScript("OnEvent", function(_, event, unit)
+    if not (SK.orb and SK.db and SK.db.ring.inner ~= "none") then return end
+    if event ~= "PLAYER_REGEN_ENABLED" and unit ~= "player" then return end
+    SK.Safe("the health and mana ring (" .. event .. ")", SK.UpdateGauge)
+end)

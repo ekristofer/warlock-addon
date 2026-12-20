@@ -343,6 +343,9 @@ function Mock.Reset()
     Mock.spells = {}   -- spell ID -> the name the game gives it, for spells the character knows
     Mock.auras = {}    -- names of the player's buffs, in order
     Mock.pet = nil     -- creature family of the active pet, or nil
+    Mock.health = { 4000, 4000 } -- the player's health and mana, { current, most }: secret in combat (Mock.Maybe)
+    Mock.mana = { 3000, 5000 }
+    Mock.spellPower = { [2] = 100, [3] = 150, [4] = 100, [5] = 100, [6] = 300, [7] = 100 } -- per school
     Mock.items = {}    -- item ID -> count in the bags, for items the rows use
     Mock.group, Mock.raid, Mock.near = nil, false, {}  -- the summon queue: party or raid, and who is in range
     Mock.playerName = "Ada Lovelace"
@@ -365,6 +368,11 @@ function UnitExists(unit)
 end
 function UnitIsFriend(_, unit) if unit == "target" then return Mock.targetName ~= nil and Mock.targetFriendly end end
 function UnitIsDeadOrGhost(unit) if unit == "target" then return Mock.targetDead end return false end
+function UnitHealth(unit) if unit == "player" then return Mock.Maybe(Mock.health[1]) end end
+function UnitHealthMax(unit) if unit == "player" then return Mock.Maybe(Mock.health[2]) end end
+function UnitPower(unit, kind) if unit == "player" and kind == 0 then return Mock.Maybe(Mock.mana[1]) end end
+function UnitPowerMax(unit, kind) if unit == "player" and kind == 0 then return Mock.Maybe(Mock.mana[2]) end end
+function GetSpellBonusDamage(school) return Mock.Maybe(Mock.spellPower[school] or 0) end
 function UnitCreatureFamily(unit) if unit == "pet" then return Mock.Maybe(Mock.pet) end end
 
 -- The game functions the addon reads through Shardkeeper's Compat layer come in shapes. WoW Forever has

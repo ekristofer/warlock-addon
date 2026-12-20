@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0-beta8
+
+Orb
+- The ring is cut into one section per soul bag slot, so you can count how many more shards fit. A very big bag (over 32 slots) keeps a smooth ring, and the sections can be turned off in the settings.
+- With no soul bag, the ring now fills toward a goal you set (10 by default), one section per shard, and the caption reads "of 10". Set the goal to 0 for the old empty ring.
+- A new optional inner ring shows your mana, your health, or both. With both, health fills the left half and mana the right half, each from the bottom up. If the game hides health or mana in combat, the ring keeps its last look and catches up when combat ends.
+- Hovering the orb now also shows your health, mana and spell power: general (what every school gets), shadow and fire. A value the game hides in combat reads "hidden". The soul bag line now says "13 of 16".
+
+Settings
+- The window has a new look: a gold border, a header bar you can drag it by, gold section headings with a rule, and the addon's own buttons, with the chosen option filled purple instead of marked with ">".
+- It is now wider and has two columns (shards, orb and widget on the left; soulstone and summons on the right), so it fits on smaller screens.
+- New Orb section: sections on or off, the goal with no soul bag, and the inner ring (nothing, mana, health or both).
+
+Development
+- New art in `Media/` (`Thin`, `ThinHalf`, `Tick`) from `tools/make_art.py`: new files, so restart the game.
+- New `tests/test_ring.lua` (13 tests); 246 tests in total. The test client now has health, mana and spell power, all secret in combat.
+
 ## 1.0.0-beta7
 
 Look

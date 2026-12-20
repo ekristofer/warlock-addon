@@ -87,6 +87,15 @@ def glow(size):
     return img
 
 
+def tick(w, h):
+    """A short bar with rounded ends, upright: the gaps that cut the orb's ring into sections."""
+    W, H = w * SS, h * SS
+    img = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+    r = W / 2 - SS
+    ImageDraw.Draw(img).rounded_rectangle((SS, SS, W - 1 - SS, H - 1 - SS), radius=r, fill=(255, 255, 255, 255))
+    return img.resize((w, h), Image.LANCZOS)
+
+
 def cubic(p0, p1, p2, p3, n=24):
     pts = []
     for i in range(1, n + 1):
@@ -136,6 +145,10 @@ def main():
     save(ring(256, 55 / 60), "Ring")
     save(ring(256, 55 / 60, half=True), "RingHalf")
     save(core(256), "Core")
+    # The inner gauge (health, mana): a thinner band, drawn 94 across in the orb, from 43 to 47.
+    save(ring(256, 43 / 47), "Thin")
+    save(ring(256, 43 / 47, half=True), "ThinHalf")
+    save(tick(16, 64), "Tick")
     save(glow(128), "Glow")
     save(symbol(shield(), 64), "Shield")
     save(symbol(horns(), 64), "Horns")

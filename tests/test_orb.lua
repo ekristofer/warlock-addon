@@ -6,7 +6,7 @@ test("the orb shows the total, and its tooltip the bag and loose counts", functi
     eq(SK.orb.total:GetText(), "12")
     local tip = SK.OrbTooltip()
     eq(tip[2][1], "In soul bag")
-    eq(tip[2][2], "5")
+    eq(tip[2][2], "5 of 6", "shards in the soul bag, of its slots")
     eq(tip[3][2], "7 / max " .. SK.db.limit)
 end)
 

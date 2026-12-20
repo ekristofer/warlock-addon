@@ -20,11 +20,13 @@ test("under half full only the right half shows, turned back from the top", func
     eq(SK.orb.halves[1].turned, -90, "lights 0 to 90 degrees")
 end)
 
-test("the ring is empty when there is no soul bag", function()
+test("with no soul bag and no goal the ring is empty", function()
+    SK.db.ring.goal = 0
     Mock.SetBag(0, 0, 16, { { 6265, 3 } })
     SK.Refresh()
     eq(SK.orb.fill, 0)
     check(not SK.orb.halves[1]:IsShown() and not SK.orb.halves[2]:IsShown(), "nothing lit")
+    eq(SK.orb.caption:GetText(), "SHARDS")
 end)
 
 test("each half ring is seen through its own half of the orb, a plain frame that clips", function()
