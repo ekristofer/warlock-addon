@@ -266,7 +266,8 @@ function SK.BuildQueue()
     frame = CreateFrame("Frame", "ShardkeeperQueue", UIParent)
     frame:SetFrameStrata("HIGH")
     frame:SetFrameLevel(orb:GetFrameLevel() + 30)
-    frame:SetPoint("TOP", orb, "BOTTOM", 0, -6)
+    -- Under the open spell rows, which sit under the orb (they are 0 high when every group is closed).
+    frame:SetPoint("TOP", (SK.Rows and SK.Rows.built) or orb, "BOTTOM", 0, -6)
     frame:SetSize(ROW_W, HEADER)
 
     -- The board's pop-up: a gold-bronze border, a dark body and a darker header band (UI/Style.lua).

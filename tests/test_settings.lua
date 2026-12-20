@@ -177,6 +177,8 @@ test("the gem stone is chosen in the window and saved", function()
 end)
 
 test("a row is shown or hidden from the window", function()
+    Mock.spells[688] = "Summon Imp"
+    Mock.Fire("SPELLS_CHANGED")
     local w = win()
     Mock.Click(w.c.rowToggles.demons)
     eq(SK.db.rows.shown.demons, false)
