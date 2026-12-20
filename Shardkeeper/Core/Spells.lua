@@ -34,7 +34,8 @@ for _, v in ipairs(Spells.CREATE.firestone) do stoneSpells[#stoneSpells + 1] = v
 -- An item has `variants`, highest rank first (the first one known is used, so every level gets its best rank). Extra fields:
 --   armor = true     the row glows this button when the buff is missing
 --   demon = "Imp"   outlined while that pet is out; right-click casts Fel Domination
---   stone = "healthstone"  uses that stone from the bags when there is one (any rank), else creates one
+--   stones = { "healthstone" }  left-click uses that stone from the bags when there is one (any rank, the first key
+--                               found), else creates one; right-click always creates one. Shows the count.
 -- Variants for several spells at once, each { name, { IDs highest rank first } }, in the order given.
 local function family(...)
     local list = {}
@@ -82,9 +83,9 @@ Spells.ROWS = {
     {
         key = "utility", title = "Utility",
         items = {
-            { stone = "healthstone", variants = Spells.CREATE.healthstone },
-            { variants = Spells.CREATE.soulstone },
-            { variants = stoneSpells },
+            { stones = { "healthstone" }, variants = Spells.CREATE.healthstone },
+            { stones = { "soulstone" }, variants = Spells.CREATE.soulstone },
+            { stones = { "spellstone", "firestone" }, variants = stoneSpells },
             { variants = { { id = 698, name = "Ritual of Summoning" } } },
             { variants = { { id = 29893, name = "Ritual of Souls" } } },
             { variants = { { id = 126, name = "Eye of Kilrogg" } } },

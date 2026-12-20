@@ -36,17 +36,31 @@ function Rows.Resolve(variants)
     return Compat.Resolve(variants)
 end
 
--- What a button does: { type, spell, item, type2, spell2, id }, or nil when the button is not shown. `spell` is the
--- game's own name for the spell (with its rank, if the game adds one), so the cast is the rank that was found. A
--- stone button (the Healthstone) uses a stone from the bags by its item ID when there is one, any rank.
+-- What a button does: { type, spell, item, macrotext, type2, spell2, id, stone }, or nil when the button is not shown.
+-- `spell` is the game's own name for the spell (with its rank, if the game adds one), so the cast is the rank that was
+-- found. A stone button (Healthstone, Soulstone, Spellstone or Firestone) uses a stone from the bags by its item ID
+-- when there is one, any rank, and makes one when not; its right-click always makes one, as on the gem. A Soulstone
+-- goes on a friendly living target, else on yourself (a macro, as on the gem).
 function Rows.PlanFor(item)
     local plan
-    local count, stoneId = 0, nil
-    if item.stone then count, stoneId = SK.Stones.Find(item.stone) end
-    if count > 0 and stoneId then
-        plan = { type = "item", item = "item:" .. stoneId }
+    local v, name = Rows.Resolve(item.variants)
+    local stoneKey, stoneId
+    for _, key in ipairs(item.stones or {}) do
+        local count, id = SK.Stones.Find(key)
+        if count > 0 and id then
+            stoneKey, stoneId = key, id
+            break
+        end
+    end
+    if stoneId then
+        if stoneKey == "soulstone" then
+            plan = { type = "macro", macrotext = "/use [@target,help,nodead][@player] item:" .. stoneId }
+        else
+            plan = { type = "item", item = "item:" .. stoneId }
+        end
+        plan.stone = stoneKey
+        if name then plan.type2, plan.spell2 = "spell", name end
     else
-        local v, name = Rows.Resolve(item.variants)
         if not v then return nil end
         plan = { type = "spell", spell = name, id = v.id }
     end
@@ -59,7 +73,8 @@ end
 
 local function sig(plan)
     if not plan then return "" end
-    return table.concat({ plan.type or "", plan.spell or "", plan.item or "", plan.type2 or "", plan.spell2 or "" }, "|")
+    return table.concat({ plan.type or "", plan.spell or "", plan.item or "", plan.macrotext or "", plan.type2 or "",
+        plan.spell2 or "" }, "|")
 end
 
 -- Both forms are set: the plain ones (type, spell, item) and the numbered ones for a left click (1) and a
@@ -75,6 +90,8 @@ local function setAttrs(b, plan)
     b:SetAttribute("type1", plan.type)
     b:SetAttribute("spell1", plan.spell)
     b:SetAttribute("item1", plan.item)
+    b:SetAttribute("macrotext", plan.macrotext)
+    b:SetAttribute("macrotext1", plan.macrotext)
     b:SetAttribute("helpbutton1", plan.spell and "spell1" or nil)
     b:SetAttribute("type2", plan.type2)
     b:SetAttribute("spell2", plan.spell2)
@@ -123,6 +140,11 @@ local function makeButton(parent, name, item)
         if not self.tipName then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(self.tipName)
+        local plan = self.plan
+        if plan and plan.stone then
+            GameTooltip:AddLine("Left-click: use one" .. (plan.stone == "soulstone" and " (on your friendly target, else on you)" or ""), 0.7, 0.7, 0.7)
+            if plan.spell2 then GameTooltip:AddLine("Right-click: create one", 0.7, 0.7, 0.7) end
+        end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -208,10 +230,19 @@ function Rows.Refresh()
         local c = Rows.IsFolded(rf.key) and RING_SHUT or RING_OPEN
         SK.Style.Paint(rf.cat.ring, c)
     end
-    local stones = SK.Stones.Count("healthstone")
+    local counts = {} -- stone key -> count in the bags, read once per refresh
+    local function stonesFor(item)
+        local n = 0
+        for _, key in ipairs(item.stones) do
+            if counts[key] == nil then counts[key] = SK.Stones.Count(key) end
+            n = n + counts[key]
+        end
+        return n
+    end
     local family, familyWhy = Compat.PetFamily()
     for _, b in ipairs(buttons) do
-        if b.item.stone then
+        if b.item.stones then
+            local stones = stonesFor(b.item)
             b.count:SetText(stones > 0 and tostring(stones) or "")
             b.badge:SetShown(stones > 0)
             b.badgeRing:SetShown(stones > 0)
@@ -277,7 +308,7 @@ local function layout()
                 -- Icon and attributes are ready even while the group is closed, so opening it later changes only
                 -- the layout.
                 b.icon:SetTexture(Compat.SpellTexture(v.id))
-                b.tipName = (plan.type == "item" and SK.Stones.Get(b.item.stone).title) or name or v.name
+                b.tipName = (plan.stone and SK.Stones.Get(plan.stone).title) or name or v.name
                 setAttrs(b, plan)
                 if not folded and visible then
                     placed[#placed + 1] = { b = b, x = x }

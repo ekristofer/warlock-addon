@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-beta4
+
+Utility row
+- The stone buttons now use the stone once you have one. Healthstone, Soulstone and the Spellstone/Firestone button: left-click uses the stone from your bags (any rank), or makes one when you have none. Right-click always makes one, as on the stone gem.
+- A Soulstone used from its button goes on your friendly target, or on you when you have none.
+- Each stone button shows how many of its stones you carry, and its tooltip says what each click does.
+- A stone button shows when you carry that stone even if this character can't make one.
+- A stone made or used in combat changes the button when combat ends (the game allows no change in combat); the count updates at once.
+
+Development
+- 5 new tests in `tests/test_rows.lua`; 218 tests in total.
+
 ## 1.0.0-beta3
 
 Fixes

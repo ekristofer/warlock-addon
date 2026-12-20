@@ -1,5 +1,10 @@
 # Shardkeeper
 
+## 1.0.0-beta4
+
+**New**
+- Utility stone buttons use your stone when you have one (left-click) and make one with right-click.
+
 ## 1.0.0-beta3
 
 **Fixed**

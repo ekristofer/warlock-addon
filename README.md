@@ -15,7 +15,7 @@ Shardkeeper is one small, movable widget: a soul shard orb with your stones and 
 - **Buffs, Demons, Utility**: three small round buttons just outside the orb. Click one to open its spells in a row beside it:
   - Buffs: your best armour (Fel Armor, Demon Armor or Demon Skin; glows when it is missing), Unending Breath, Detect Invisibility, Shadow Ward, Soul Link.
   - Demons: every demon you know, the active one outlined. Right-click summons with Fel Domination.
-  - Utility: Healthstone (shows your count; click makes one or uses it), Soulstone, Spellstone or Firestone, Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Banish, Enslave Demon and your mount.
+  - Utility: Healthstone, Soulstone, Spellstone or Firestone (each shows your count; left-click uses one, or makes one when you have none; right-click makes one), Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Banish, Enslave Demon and your mount.
   - Only spells you know are shown, at their best rank. Spells that lack a reagent or are on cooldown are dimmed.
 - **Summon queue**: when someone in your group types a keyword such as `123`, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you.
 - **Settings window**, a **minimap button** and `/sk`.
