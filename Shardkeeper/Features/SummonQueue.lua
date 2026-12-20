@@ -175,6 +175,7 @@ function Q.Refresh()
             row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(HEADER + (i - 1) * (ROW_H + GAP)))
             row.name:SetText(e.name)
             row.name:SetTextColor(e.colour[1], e.colour[2], e.colour[3], 1)
+            row.dot:SetColorTexture(e.colour[1], e.colour[2], e.colour[3], 1)
             row.info:SetText("typed \"" .. e.word .. "\" · " .. Q.WaitText(e))
             local macro = macroFor(e)
             if not inCombat then
@@ -204,17 +205,26 @@ end
 local function buildRow(i)
     local row = CreateFrame("Frame", nil, frame)
     row:SetSize(ROW_W, ROW_H)
-    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg = row:CreateTexture(nil, "BACKGROUND", nil, 1)
     row.bg:SetAllPoints(row)
-    row.bg:SetColorTexture(0, 0, 0, 0.35)
+    row.bg:SetColorTexture(0, 0, 0, 0.2)
+    row.line = row:CreateTexture(nil, "BACKGROUND", nil, 2)
+    row.line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 2, 0)
+    row.line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -2, 0)
+    row.line:SetHeight(1)
+    row.line:SetColorTexture(SK.Style.C.divider[1], SK.Style.C.divider[2], SK.Style.C.divider[3], 1)
+    row.dot = SK.Style.Disc(row, "ARTWORK", 0, 8, SK.Style.C.muted)
+    row.dot:SetPoint("LEFT", row, "LEFT", 10, 0)
 
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -3)
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 26, -3)
     row.info = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.info:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 6, 3)
+    row.info:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 26, 3)
+    row.info:SetTextColor(SK.Style.C.muted[1], SK.Style.C.muted[2], SK.Style.C.muted[3], 1)
 
-    row.x = CreateFrame("Button", "ShardkeeperQueueX" .. i, row, "UIPanelButtonTemplate")
-    row.x:SetSize(22, 22)
+    row.x = SK.Style.Button(row, "ShardkeeperQueueX" .. i, 22, 22, {
+        border = SK.Style.C.bronze, fill = SK.Style.C.panelBg, text = SK.Style.C.muted, fillAlpha = 0,
+    })
     row.x:SetPoint("RIGHT", row, "RIGHT", -2, 0)
     row.x:SetText("X")
     row.x:SetScript("OnClick", function()
@@ -228,12 +238,15 @@ local function buildRow(i)
     row.holder:SetPoint("RIGHT", row.x, "LEFT", -4, 0)
     row.summon = SK.Rows.NewSecureButton(row.holder, "ShardkeeperQueueSummon" .. i)
     row.summon:SetAllPoints(row.holder)
-    row.summon.bg = row.summon:CreateTexture(nil, "BACKGROUND")
-    row.summon.bg:SetAllPoints(row.summon)
-    row.summon.bg:SetColorTexture(0.2, 0.2, 0.3, 1)
+    -- Drawn only: border and fill textures and a label. The secure button gets no script and no attribute here.
+    SK.Style.Box(row.summon, SK.Style.C.purpleEdge, SK.Style.C.purpleBg, 1)
+    row.summon.bg = row.summon.fill
     row.summon.label = row.summon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     row.summon.label:SetPoint("CENTER", row.summon, "CENTER")
     row.summon.label:SetText("Summon")
+    row.summon.label:SetTextColor(SK.Style.C.purpleText[1], SK.Style.C.purpleText[2], SK.Style.C.purpleText[3], 1)
+    row.summon:SetHighlightTexture(SK.Style.WHITE, "ADD")
+    row.summon:GetHighlightTexture():SetAlpha(0.15)
 
     row.wait = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     row.wait:SetPoint("RIGHT", row.x, "LEFT", -6, 0)
@@ -255,11 +268,23 @@ function SK.BuildQueue()
     frame:SetPoint("TOP", orb, "BOTTOM", 0, -6)
     frame:SetSize(ROW_W, HEADER)
 
+    -- The board's pop-up: a gold-bronze border, a dark body and a darker header band (UI/Style.lua).
+    local Style, C = SK.Style, SK.Style.C
+    Style.Box(frame, C.panelEdge, C.panelBg, 2, 0.96)
+    frame.head = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+    frame.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
+    frame.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+    frame.head:SetHeight(HEADER - 2)
+    frame.head:SetColorTexture(C.panelHead[1], C.panelHead[2], C.panelHead[3], 1)
+
     title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -6)
-    local clear = CreateFrame("Button", "ShardkeeperQueueClear", frame, "UIPanelButtonTemplate")
-    clear:SetSize(70, 18)
-    clear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -7)
+    title:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    -- Text-like button in the link colour, as on the board.
+    local clear = Style.Button(frame, "ShardkeeperQueueClear", 70, 18, {
+        border = C.panelHead, fill = C.panelHead, text = C.link,
+    })
+    clear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -4)
     clear:SetText("Clear all")
     clear:SetScript("OnClick", function() Q.Clear() end)
 

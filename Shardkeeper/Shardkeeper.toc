@@ -14,7 +14,8 @@ Core\Spells.lua
 Core\Stones.lua
 Core\Soulstone.lua
 
-# The orb widget and the spell rows
+# The look (colours, round shapes), the orb widget and the spell rows
+UI\Style.lua
 UI\Orb.lua
 UI\Rows.lua
 UI\Gem.lua
