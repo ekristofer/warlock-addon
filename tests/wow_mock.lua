@@ -8,6 +8,7 @@ unpack = unpack or table.unpack
 Mock = {
     frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0, timers = {}, now = 0,
     protectedWrites = 0, spells = {}, auras = {}, pet = nil, items = {},
+    group = nil, raid = false, near = {},
 }
 
 NUM_BAG_SLOTS = 4
@@ -15,9 +16,31 @@ SlashCmdList = {}
 
 -- Clock and target: the tests move time with Mock.now and pick a target with Mock.targetName.
 function time() return Mock.now end
+-- Group: Mock.group = { {name=, token=}, ... } in order (party1.. or raid1..), nil when solo; Mock.raid
+-- makes it a raid. Mock.near[unit] = true puts that unit in interaction range. Mock.playerName is us.
+Mock.playerName = "Ada Lovelace"
+RAID_CLASS_COLORS = {
+    PALADIN = { r = 0.96, g = 0.55, b = 0.73 },
+    MAGE = { r = 0.41, g = 0.8, b = 0.94 },
+    WARLOCK = { r = 0.58, g = 0.51, b = 0.79 },
+}
+local function groupMember(unit)
+    local idx = tonumber(unit:match("^party(%d)$") or unit:match("^raid(%d+)$"))
+    return idx and Mock.group and Mock.group[idx]
+end
 function UnitName(unit)
     if unit == "target" then return Mock.targetName end
+    if unit == "player" then return Mock.playerName end
+    local m = groupMember(unit)
+    if m then return m.name end
 end
+function UnitClass(unit)
+    local m = groupMember(unit)
+    if m then return m.token, m.token end
+end
+function IsInRaid() return Mock.raid == true end
+function IsInGroup() return Mock.group ~= nil end
+function CheckInteractDistance(unit, index) return Mock.near[unit] == true end
 
 ---------------------------------------------------------------------------
 -- Frames, textures and font strings
@@ -183,6 +206,8 @@ function Mock.Reset()
     Mock.auras = {}    -- names of the player's buffs, in order
     Mock.pet = nil     -- creature family of the active pet, or nil
     Mock.items = {}    -- item ID -> count in the bags, for items the rows use
+    Mock.group, Mock.raid, Mock.near = nil, false, {}  -- the summon queue: party or raid, and who is in range
+    Mock.playerName = "Ada Lovelace"
     Mock.UseModernApi()
 end
 
