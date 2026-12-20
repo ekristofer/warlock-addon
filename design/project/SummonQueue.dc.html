@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Summon queue pop-up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c9a2ff}a:hover{color:#e2ccff}
+.sq-btn{cursor:pointer}
+.sq-btn:hover{filter:brightness(1.2)}
+</style>
+</helmet>
+<div style="width: 560px; height: 580px; box-sizing: border-box; padding: 40px; font-family: Inter, sans-serif; color: #e9e2d6; background: radial-gradient(ellipse at 40% 30%, #4a3526 0%, #2b1f17 60%, #17110c 100%); display: flex; flex-direction: column; gap: 20px">
+  <div style="border: 3px solid #8a6a2e; border-radius: 12px; background: rgba(21,16,12,0.96); box-shadow: inset 0 0 0 1px #3a2c1a; display: flex; flex-direction: column; overflow: hidden">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: linear-gradient(#2c2016, #1f170f); border-bottom: 1px solid #3a2c1a">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c9a2ff" stroke-width="2" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10"></path></svg>
+        <h1 style="margin: 0; font-family: Cinzel, serif; font-size: 17px; color: #e8c873">Summon queue</h1>
+        <span style="font-size: 12px; font-weight: 700; color: #15100c; background: #e8c873; border-radius: 999px; padding: 2px 8px">{{count}}</span>
+      </div>
+      <button class="sq-btn" aria-label="Close" style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #c9a24a; background: #7a1d14; color: #ffe1dc; font-size: 12px; font-weight: 700; padding: 0">✕</button>
+    </div>
+    <div style="display: flex; flex-direction: column; padding: 6px 0">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #2a2017">
+          <span style="width: 10px; height: 10px; border-radius: 50%; background: {{r.cls}}; flex-shrink: 0"></span>
+          <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+            <span style="font-size: 14px; font-weight: 600; color: {{r.cls}}">{{r.name}}</span>
+            <span style="font-size: 12px; color: #a89c8a">{{r.where}} · typed "{{r.word}}" · {{r.wait}}</span>
+          </div>
+          <sc-if value="{{r.busy}}" hint-placeholder-val="{{ false }}">
+            <span style="font-size: 12px; font-weight: 600; color: #c9a2ff">Summoning…</span>
+          </sc-if>
+          <sc-if value="{{r.idle}}" hint-placeholder-val="{{ true }}">
+            <button class="sq-btn" onClick="{{r.go}}" style="min-height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #b07cff; background: #3b2350; color: #f3eaff; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600">Summon</button>
+          </sc-if>
+          <button class="sq-btn" onClick="{{r.drop}}" aria-label="Remove from queue" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid #5a4636; background: transparent; color: #a89c8a; font-size: 13px; padding: 0">✕</button>
+        </div>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 18px 16px; font-size: 13px; color: #a89c8a">Queue empty, the pop-up hides itself.</div>
+      </sc-if>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; font-size: 12px; color: #a89c8a; background: #1a130e">
+      <span>{{shards}} shards · needs 2 helpers at the portal</span>
+      <button class="sq-btn" style="border: 0; background: transparent; color: #c9a2ff; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600; padding: 4px 0">Clear all</button>
+    </div>
+  </div>
+  <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #c4b8a6">Pops up when someone in your group types a keyword. Summon targets them and casts Ritual of Summoning. They drop off when they arrive next to you, or with ✕.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":580}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { rows: [
+      { id: 1, name: 'Aldrin Holloway', cls: '#f58cba', where: 'Stormwind', word: '123', wait: '2 min', state: 'busy' },
+      { id: 2, name: 'Mira Thornfield', cls: '#69ccf0', where: 'Ironforge', word: '123', wait: '1 min', state: 'idle' },
+      { id: 3, name: 'Borin Ashdeep', cls: '#c79c6e', where: 'Darkshire', word: 'summon', wait: 'just now', state: 'idle' }
+    ] };
+  }
+  renderVals() {
+    var self = this;
+    var rows = this.state.rows.map(function (r) {
+      return Object.assign({}, r, {
+        busy: r.state === 'busy', idle: r.state !== 'busy',
+        go: function () { self.setState({ rows: self.state.rows.map(function (x) { return x.id === r.id ? Object.assign({}, x, { state: 'busy' }) : x; }) }); },
+        drop: function () { self.setState({ rows: self.state.rows.filter(function (x) { return x.id !== r.id; }) }); }
+      });
+    });
+    return { rows: rows, count: rows.length, empty: rows.length === 0, shards: 22 };
+  }
+}
+</script>
+</body>
+</html>

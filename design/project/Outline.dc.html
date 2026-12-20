@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shardkeeper outline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7a4fc0}a:hover{color:#5a3496}
+li{margin-bottom:7px}
+</style>
+</helmet>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; font-family: Inter, sans-serif; color: #2a221c; background: #f6f1e8; display: flex; flex-direction: column; gap: 32px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h1 style="margin: 0; font-family: Cinzel, serif; font-size: 36px; color: #3b2350">Shardkeeper — outline</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #5c5148; max-width: 860px">One small widget: a shard orb in the middle and three rows of buttons. Everything else is left out on purpose. Built the same way as Telegnome: one repo, a mock game client for tests, two changelogs, CurseForge release.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px">
+    <!-- col 1 -->
+    <div style="display: flex; flex-direction: column; gap: 14px; background: #fffdf8; border: 1px solid #e3d9c8; border-radius: 14px; padding: 24px">
+      <h2 style="margin: 0; font-size: 18px; color: #3b2350">What 1.0 does</h2>
+      <ol style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #3a312a">
+        <li><b>Shard orb.</b> Total shards in the middle, split into soul bag and loose. Ring shows how full the soul bag is.</li>
+        <li><b>Loose-shard limit.</b> You set a max for shards outside soul bags. Over it, the count turns red and a Delete button appears; one click removes the extra ones. Soul bag shards are never touched.</li>
+        <li><b>Soulstone tracker.</b> Gem on the orb: green with minutes left when a soulstone is out (and on whom), purple when one is in your bag, grey when you need to make one.</li>
+        <li><b>Buffs row.</b> Armor, Unending Breath, Detect Invisibility, Shadow Ward, Soul Link. Armor glows when it's missing.</li>
+        <li><b>Demons row.</b> Every demon you know; the active one is outlined. Right-click summons with Fel Domination.</li>
+        <li><b>Utility row.</b> Healthstone (count; click makes one or uses it), Soulstone, Spellstone or Firestone, Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Banish, Enslave, mount.</li>
+        <li><b>Summon queue.</b> When a group member types a keyword (like "123", set in Settings), they go into a queue that pops up. Each row has Summon (targets them and casts Ritual of Summoning) and ✕. They drop off when they arrive next to you; the pop-up hides when the queue is empty.</li>
+        <li><b>Settings</b> window, minimap button and <span style="font-family: monospace">/sk</span>.</li>
+      </ol>
+    </div>
+
+    <!-- col 2 -->
+    <div style="display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-direction: column; gap: 12px; background: #fffdf8; border: 1px solid #e3d9c8; border-radius: 14px; padding: 24px">
+        <h2 style="margin: 0; font-size: 18px; color: #3b2350">Left out on purpose</h2>
+        <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #3a312a">
+          <li>DoT and curse timers (other addons do this better)</li>
+          <li>Role-play summon and soulstone speeches</li>
+          <li>Several skins and button layouts</li>
+          <li>A menu for every spell you own</li>
+          <li>Trade automation</li>
+        </ul>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px; background: #fffdf8; border: 1px solid #e3d9c8; border-radius: 14px; padding: 24px">
+        <h2 style="margin: 0; font-size: 18px; color: #3b2350">Maybe later</h2>
+        <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #3a312a">
+          <li>Low-shard warning sound</li>
+          <li>Banish and Enslave timers on the button</li>
+          <li>Optional group-chat line for soulstone and summons</li>
+        </ul>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px; background: #3b2350; border-radius: 14px; padding: 24px; color: #f3eaff">
+        <h2 style="margin: 0; font-size: 18px; color: #e8c873">Build order</h2>
+        <ol style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5">
+          <li><b>0.1</b> Shard orb, limit and Delete (riskiest part first)</li>
+          <li><b>0.2</b> The three rows as spell buttons</li>
+          <li><b>0.3</b> Soulstone gem and timer</li>
+          <li><b>0.4</b> Summon queue</li>
+          <li><b>0.5</b> Settings, minimap, slash command</li>
+          <li><b>1.0</b> Polish, beta with friends, CurseForge</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- col 3 -->
+    <div style="display: flex; flex-direction: column; gap: 14px; background: #fffdf8; border: 1px solid #e3d9c8; border-radius: 14px; padding: 24px">
+      <h2 style="margin: 0; font-size: 18px; color: #3b2350">How we build it</h2>
+      <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #3a312a">
+        <li><b>Same setup as Telegnome.</b> <span style="font-family: monospace; font-size: 13px">Core/</span>, <span style="font-family: monospace; font-size: 13px">UI/</span>, <span style="font-family: monospace; font-size: 13px">Features/</span>, a <span style="font-family: monospace; font-size: 13px">tests/</span> folder with a mock client, version in the TOC, a GitHub Action that zips the release.</li>
+        <li><b>Spell buttons are secure buttons.</b> The game only lets addons cast through them, and they can't be added or moved in combat. Changes wait until combat ends; counts and timers still update.</li>
+        <li><b>Only known spells.</b> Spells are listed by ID and shown if you know them, so the rows fill in as you level.</li>
+        <li><b>Soul bag check.</b> The game tells us each bag's type, so shards in a soul bag are counted apart from loose ones.</li>
+        <li><b>Deleting.</b> Picking up and deleting an item needs a real click and can't happen in combat. First thing to test in-game: can one click delete several shards, or only one per click?</li>
+        <li><b>Soulstone.</b> We see our own cast and its target, then run the timer; the gem's cooldown comes from the game.</li>
+        <li><b>Summon queue.</b> Reads party, raid and whisper messages (also works with Telegnome, which still lets addons see whispers). The Summon buttons are secure too, so new rows that arrive in combat show up but can only be clicked after combat.</li>
+        <li><b>Saved per character:</b> position, size, limit, which rows are shown.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1280}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

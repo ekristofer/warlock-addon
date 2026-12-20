@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shardkeeper settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#c9a2ff}a:hover{color:#e2ccff}
+</style>
+</helmet>
+<div style="width: 720px; height: 1000px; box-sizing: border-box; padding: 40px; font-family: Inter, sans-serif; color: #e9e2d6; background: #1c1510; display: flex; flex-direction: column">
+  <div style="border: 3px solid #8a6a2e; border-radius: 12px; background: #15100c; box-shadow: inset 0 0 0 1px #3a2c1a; display: flex; flex-direction: column; overflow: hidden">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: linear-gradient(#2c2016, #1f170f); border-bottom: 1px solid #3a2c1a">
+      <h1 style="margin: 0; font-family: Cinzel, serif; font-size: 20px; color: #e8c873">Shardkeeper settings</h1>
+      <button aria-label="Close" style="width: 28px; height: 28px; border-radius: 50%; border: 2px solid #c9a24a; background: #7a1d14; color: #ffe1dc; font-size: 14px; font-weight: 700; padding: 0">✕</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 22px; padding: 22px 24px 26px">
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8c873">Soul shards</h2>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 14px; font-weight: 600">Most loose shards to keep</span>
+            <span style="font-size: 12px; color: #a89c8a">Shards in a soul bag don't count and are never deleted.</span>
+          </div>
+          <div style="display: flex; align-items: center; border: 1px solid #5a4636; border-radius: 8px; overflow: hidden">
+            <button aria-label="Fewer" style="width: 36px; height: 36px; border: 0; background: #2a1f17; color: #e9e2d6; font-size: 18px">−</button>
+            <span style="width: 44px; text-align: center; font-size: 15px; font-weight: 700">2</span>
+            <button aria-label="More" style="width: 36px; height: 36px; border: 0; background: #2a1f17; color: #e9e2d6; font-size: 18px">+</button>
+          </div>
+        </div>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #b07cff">Show a Delete button on the orb when I'm over the limit</label>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #b07cff">Ask before deleting</label>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #b07cff">Warn me when I have fewer than <span style="border: 1px solid #5a4636; border-radius: 6px; padding: 2px 8px; font-weight: 700">5</span> shards</label>
+      </div>
+
+      <div style="height: 1px; background: #3a2c1a"></div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8c873">Widget</h2>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <span style="font-size: 14px; width: 120px; padding-top: 6px">Rows</span>
+          <span style="padding: 6px 12px; border-radius: 999px; background: #3b2350; border: 1px solid #b07cff; font-size: 13px">Buffs</span>
+          <span style="padding: 6px 12px; border-radius: 999px; background: #3b2350; border: 1px solid #b07cff; font-size: 13px">Demons</span>
+          <span style="padding: 6px 12px; border-radius: 999px; background: #3b2350; border: 1px solid #b07cff; font-size: 13px">Utility</span>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center">
+          <span style="font-size: 14px; width: 120px">Size</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #5a4636; font-size: 13px">80%</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #b07cff; background: #3b2350; font-size: 13px">100%</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #5a4636; font-size: 13px">125%</span>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center">
+          <span style="font-size: 14px; width: 120px">Rows open to</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #b07cff; background: #3b2350; font-size: 13px">Right</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #5a4636; font-size: 13px">Left</span>
+        </div>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #b07cff">Lock position (shift-drag to move)</label>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #b07cff">Fade out of combat until the mouse is over it</label>
+      </div>
+
+      <div style="height: 1px; background: #3a2c1a"></div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8c873">Soulstone and summons</h2>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #b07cff">Tell me when my soulstone runs out</label>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #b07cff">Say in group chat who I soulstoned</label>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #b07cff">Say in group chat who I'm summoning</label>
+      </div>
+
+      <div style="height: 1px; background: #3a2c1a"></div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8c873">Summon queue</h2>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #b07cff">Add group members who type a keyword to the summon queue</label>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+          <span style="font-size: 14px; width: 120px">Keywords</span>
+          <span style="padding: 5px 10px; border-radius: 999px; background: #3b2350; border: 1px solid #b07cff; font-size: 13px">123 ✕</span>
+          <span style="padding: 5px 10px; border-radius: 999px; background: #3b2350; border: 1px solid #b07cff; font-size: 13px">summon ✕</span>
+          <span style="padding: 5px 10px; border-radius: 999px; background: #3b2350; border: 1px solid #b07cff; font-size: 13px">sum pls ✕</span>
+          <span style="padding: 5px 10px; border-radius: 999px; border: 1px dashed #5a4636; font-size: 13px; color: #a89c8a">+ Add</span>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center">
+          <span style="font-size: 14px; width: 120px">Listen in</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #b07cff; background: #3b2350; font-size: 13px">Party</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #b07cff; background: #3b2350; font-size: 13px">Raid</span>
+          <span style="padding: 6px 12px; border-radius: 8px; border: 1px solid #b07cff; background: #3b2350; font-size: 13px">Whispers</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
