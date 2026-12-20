@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 Spell rows
 - Three rows of spell buttons to the right of the orb: Buffs, Demons and Utility. Each row starts with a button that folds it, and the fold is kept per character.
@@ -13,7 +13,7 @@ Spell rows
 Development
 - 12 new tests in `tests/test_rows.lua`; 45 tests in total.
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 First build of the shard orb.
 - Orb in the middle of the screen: total soul shards, with soul bag and loose counts under it. Drag to move; the place is kept.
