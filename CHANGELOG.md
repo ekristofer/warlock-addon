@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta3
+
+Fixes
+- In combat the chat filled with "attempt to compare local 'start' (a secret number value ...)" errors. WoW Forever hides some values from addons in combat (a spell's cooldown, and possibly buffs, your pet, your casts and chat lines), and the dimming of spells on cooldown compared one. Every such value is now checked first. In combat, a button keeps the look it had (dimmed, glowing or outlined) until the game shows the value again, and it updates when combat ends.
+- A soulstone cast in combat is not tracked when the game hides which spell was cast, and a summon keyword typed in combat is missed when the game hides the chat line. Both used to raise errors in that case.
+
+Development
+- The test client now hands out secret values in combat and raises the game's error when one is compared. New `tests/test_secret.lua` (6 tests); 213 tests in total.
+
 ## 1.0.0-beta2
 
 Clicks

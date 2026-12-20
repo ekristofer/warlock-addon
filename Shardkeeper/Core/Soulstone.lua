@@ -24,8 +24,10 @@ end
 -- Called for every spell the player finishes casting. Starts the timer when it was a soulstone cast; the
 -- game's name for the spell is checked, so a wrong spell ID cannot start it. Returns true when it did.
 function Soulstone.OnCast(spellID, target)
-    if not spellID or SK.Compat.SpellName(spellID) ~= Soulstone.SPELL_NAME then return false end
-    local name = target or UnitName("target") or "yourself"
+    -- In combat the spell ID can be secret: then the cast is not tracked (soulstones are rarely cast in combat).
+    if SK.Compat.Secret(spellID) or not spellID or SK.Compat.SpellName(spellID) ~= Soulstone.SPELL_NAME then return false end
+    local name = target or UnitName("target")
+    if SK.Compat.Secret(name) or not name then name = "yourself" end
     SK.db.soulstone = { target = name, startedAt = Soulstone.Now() }
     if SK.db.notify.soulstoneGroup and name ~= "yourself" then
         SK.Chat("Soulstoned " .. name)

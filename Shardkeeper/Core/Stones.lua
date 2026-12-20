@@ -65,7 +65,9 @@ function Stones.Find(key, api)
     local count, found = 0, nil
     SK.Shards.Walk(function(_, _, info, id)
         if Stones.Is(stone, id) then
-            count = count + (info.stackCount or 1)
+            local n = info.stackCount
+            if SK.Compat.Secret(n) or not n then n = 1 end
+            count = count + n
             found = found or id
         end
     end, api)

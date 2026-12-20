@@ -65,7 +65,7 @@ end
 local function unitFor(name)
     for _, u in ipairs(groupUnits()) do
         local n = UnitName(u)
-        if n and Q.ShortName(n) == name then return u end
+        if not SK.Compat.Secret(n) and n and Q.ShortName(n) == name then return u end
     end
     return nil
 end
@@ -75,6 +75,7 @@ local function classColour(unit)
     if UnitClass then
         local _
         _, token = UnitClass(unit)
+        if SK.Compat.Secret(token) then token = nil end
     end
     local c = token and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
     if c then return { c.r, c.g, c.b } end
@@ -88,12 +89,13 @@ function Q.ZoneOf(unit)
     local idx = unit:match("^raid(%d+)$")
     if idx and GetRaidRosterInfo then
         local zone = select(7, GetRaidRosterInfo(tonumber(idx)))
+        if SK.Compat.Secret(zone) then zone = nil end
         if zone and zone ~= "" then return zone end
     end
     if C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
         local map = C_Map.GetBestMapForUnit(unit)
         local info = map and C_Map.GetMapInfo(map)
-        if info and info.name and info.name ~= "" then return info.name end
+        if info and not SK.Compat.Secret(info.name) and info.name and info.name ~= "" then return info.name end
     end
     return nil
 end
@@ -171,7 +173,9 @@ function Q.Sweep()
     local dropped = false
     for i = #entries, 1, -1 do
         local u = unitFor(entries[i].name)
-        if u and CheckInteractDistance and CheckInteractDistance(u, Q.RANGE) then
+        local near = false
+        if u and CheckInteractDistance then near = CheckInteractDistance(u, Q.RANGE) end
+        if not SK.Compat.Secret(near) and near then
             table.remove(entries, i)
             dropped = true
         end
@@ -388,7 +392,8 @@ events:SetScript("OnEvent", function(_, event, msg, sender)
     elseif event == "GROUP_ROSTER_UPDATE" then
         Q.Sweep()
         Q.Refresh()
-    elseif msg then
+    elseif not SK.Compat.Secret(msg) and not SK.Compat.Secret(sender) and msg then
+        -- (A chat line the game hides as secret in combat is skipped: it cannot be read.)
         -- With the queue off, or the channel not listened to, the message is ignored.
         if not SK.db.summon.enabled then return end
         local channel = LISTEN[event]

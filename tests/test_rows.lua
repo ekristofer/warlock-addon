@@ -103,8 +103,11 @@ test("a spell that lacks a reagent or is on cooldown is dimmed, and bright again
     Mock.inCombat = true
     Mock.unusable[693] = nil
     Mock.Fire("SPELL_UPDATE_USABLE")
-    eq(stone.dimmed, false, "updates in combat too")
+    eq(stone.dimmed, true, "in combat the answer is secret: the button keeps its look")
     eq(Mock.protectedWrites, 0, "drawing only")
+    Mock.inCombat = false
+    Mock.Fire("SPELL_UPDATE_USABLE")
+    eq(stone.dimmed, false, "updated after combat")
 end)
 
 test("/sk rows lists spellbook spells that no row has", function()

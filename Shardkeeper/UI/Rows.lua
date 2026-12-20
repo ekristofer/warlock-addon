@@ -209,7 +209,7 @@ function Rows.Refresh()
         SK.Style.Paint(rf.cat.ring, c)
     end
     local stones = SK.Stones.Count("healthstone")
-    local family = Compat.PetFamily()
+    local family, familyWhy = Compat.PetFamily()
     for _, b in ipairs(buttons) do
         if b.item.stone then
             b.count:SetText(stones > 0 and tostring(stones) or "")
@@ -217,18 +217,29 @@ function Rows.Refresh()
             b.badgeRing:SetShown(stones > 0)
         end
         -- Dimmed, as on the Main board, while the spell lacks a reagent or mana or is on cooldown. Drawing only.
-        local dim = b.plan and b.plan.type == "spell" and b.plan.id and not Compat.IsUsable(b.plan.id)
-        b.dimmed = dim and true or false
+        -- A secret answer in combat (nil) keeps what the button showed.
+        local dim = false
+        if b.plan and b.plan.type == "spell" and b.plan.id then
+            local usable = Compat.IsUsable(b.plan.id)
+            if usable == nil then dim = b.dimmed and true or false else dim = not usable end
+        end
+        b.dimmed = dim
         if b.icon.SetVertexColor then
             if dim then b.icon:SetVertexColor(0.4, 0.4, 0.4, 1) else b.icon:SetVertexColor(1, 1, 1, 1) end
         end
         local glow = false
+        local keep = false -- the game hid the answer (in combat): keep the glow as it was
         if b.plan and b:IsShown() then
             -- nil means this client can't list buffs: no glow rather than a glow that is always on
-            if b.item.armor and Compat.HasBuff(Compat.BaseName(b.plan.spell)) == false then glow = true end
-            if b.item.demon and family == b.item.demon then glow = true end
+            if b.item.armor then
+                local has, why = Compat.HasBuff(Compat.BaseName(b.plan.spell))
+                if why == "secret" then keep = true elseif has == false then glow = true end
+            end
+            if b.item.demon then
+                if familyWhy == "secret" then keep = true elseif family == b.item.demon then glow = true end
+            end
         end
-        b.edge:SetShown(glow)
+        if not keep then b.edge:SetShown(glow) end
     end
 end
 
