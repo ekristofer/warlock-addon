@@ -6,26 +6,87 @@ local SK = {}
 ns.SK = SK
 _G.Shardkeeper = SK
 
+-- The settings version. Bump it when a saved setting changes meaning, and add a step to SK.Migrate.
+SK.SETTINGS_VERSION = 1
+
+-- Every saved setting and its default. Nested tables are filled in one key at a time, so a saved file from an
+-- older version keeps what it has and gets the rest. Lists (keywords) are not filled in: an empty list stays empty.
 SK.DEFAULTS = {
-    limit = 10,   -- most soul shards allowed loose (outside soul bags); GUESS, to tune in game
-    shown = true, -- orb visible
-    pos = nil,    -- { point, relPoint, x, y } once moved; centre of the screen until then
+    version = SK.SETTINGS_VERSION,
+    limit = 10,        -- most soul shards allowed loose (outside soul bags); GUESS, to tune in game
+    shown = true,      -- orb visible
+    pos = nil,         -- { point, relPoint, x, y } once moved; centre of the screen until then
+    lock = true,       -- the orb only moves while shift is held
+    fade = false,      -- out of combat, the orb fades until the mouse is over it
+    gemStone = "soulstone",
+    delete = {
+        button = true,     -- show the Delete button on the orb when over the limit
+        confirm = false,   -- a second click is needed to delete
+        warn = true,       -- the total turns amber below warnBelow
+        warnBelow = 5,
+    },
+    rows = {
+        shown = { buffs = true, demons = true, utility = true },
+        size = 100,        -- percent: 80, 100 or 125
+        open = "right",    -- the rows open to the "right" or "left" of the orb
+    },
+    notify = {
+        soulstoneExpired = true,  -- chat line when our soulstone runs out
+        soulstoneGroup = false,   -- say in party or raid who we soulstoned
+        summonGroup = true,       -- say in party or raid who we are summoning
+    },
+    summon = {
+        enabled = true,
+        keywords = { "123", "summon" },
+        listen = { party = true, raid = true, whisper = true },
+    },
 }
 
 function SK.Print(msg)
     print("|cff9d7bffShardkeeper|r: " .. tostring(msg))
 end
 
-local function applyDefaults(db)
-    for key, value in pairs(SK.DEFAULTS) do
-        if db[key] == nil then db[key] = value end
+-- Says a line in party or raid, when we are in one. Quiet when solo.
+function SK.Chat(text)
+    local channel
+    if IsInRaid and IsInRaid() then
+        channel = "RAID"
+    elseif IsInGroup and IsInGroup() then
+        channel = "PARTY"
+    end
+    if channel and SendChatMessage then SendChatMessage(text, channel) end
+end
+
+local function copy(value)
+    if type(value) ~= "table" then return value end
+    local t = {}
+    for k, v in pairs(value) do t[k] = copy(v) end
+    return t
+end
+
+-- A list is a table whose first key is 1. Lists are copied from the defaults only when missing.
+local function isList(t) return t[1] ~= nil end
+
+local function fill(db, defaults)
+    for key, value in pairs(defaults) do
+        if db[key] == nil then
+            db[key] = copy(value)
+        elseif type(value) == "table" and type(db[key]) == "table" and not isList(value) then
+            fill(db[key], value)
+        end
     end
     return db
 end
 
--- Loads ShardkeeperCharDB (per character) and fills in missing defaults.
+-- Steps from an older settings version to the current one. Nothing to do yet at version 1.
+local function migrate(db)
+    db.version = SK.SETTINGS_VERSION
+    return db
+end
+
+-- Loads ShardkeeperCharDB (per character), fills in missing settings and brings it to the current version.
 function SK.LoadDB()
-    ShardkeeperCharDB = applyDefaults(ShardkeeperCharDB or {})
+    ShardkeeperCharDB = migrate(fill(ShardkeeperCharDB or {}, SK.DEFAULTS))
     SK.db = ShardkeeperCharDB
     return SK.db
 end
@@ -33,6 +94,21 @@ end
 function SK.SetLimit(n)
     SK.db.limit = n
     if SK.Refresh then SK.Refresh() end
+end
+
+-- Puts the orb back at the centre of the screen. Moving it is deferred in combat (see SK.Slash).
+function SK.ResetOrb()
+    SK.resetPending = false
+    if not SK.orb then return end
+    SK.orb:ClearAllPoints()
+    SK.orb:SetPoint("CENTER")
+end
+
+-- Re-applies every setting to what is on screen: the rows (deferred in combat), the orb and the queue.
+function SK.ApplySettings()
+    if SK.Rows and SK.Rows.Apply then SK.Rows.Apply() end
+    if SK.Refresh then SK.Refresh() end
+    if SK.Queue and SK.Queue.Refresh then SK.Queue.Refresh() end
 end
 
 -- Builds the spell rows without letting a problem there stop the orb: the orb is already built and
@@ -66,6 +142,16 @@ local function buildQueue()
     if not ok then SK.Print("the summon queue failed to build: " .. tostring(err)) end
 end
 
+-- Builds the minimap button, again without letting a problem stop the orb.
+local function buildMinimap()
+    if not SK.BuildMinimap then
+        SK.Print("the minimap button is missing. Quit the game completely and start it again: /reload does not read new files.")
+        return
+    end
+    local ok, err = pcall(SK.BuildMinimap)
+    if not ok then SK.Print("the minimap button failed to build: " .. tostring(err)) end
+end
+
 local events = CreateFrame("Frame")
 SK.frame = events
 events:RegisterEvent("ADDON_LOADED")
@@ -83,10 +169,14 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
         buildRows()
         buildGem()
         buildQueue()
+        buildMinimap()
         SK.Refresh()
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- arg1 is the unit, arg3 the spell ID: only our own casts count
         if arg1 == "player" and SK.Soulstone and SK.Soulstone.OnCast(arg3) then SK.UpdateGem() end
+    elseif event == "PLAYER_REGEN_ENABLED" and SK.resetPending then
+        SK.ResetOrb()
+        SK.Refresh()
     elseif SK.orb and (event == "BAG_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" or event == "SPELLS_CHANGED") then
         SK.Refresh()
     end
@@ -97,10 +187,18 @@ SlashCmdList["SHARDKEEPER"] = function(msg)
     SK.Slash(msg)
 end
 
+local HELP = "commands: /sk (settings), /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone or status>, /sk rows, /sk help"
+
 function SK.Slash(msg)
     local cmd, arg = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = cmd:lower()
-    if cmd == "limit" then
+    if cmd == "" or cmd == "settings" or cmd == "options" then
+        if SK.OpenSettings then
+            SK.OpenSettings()
+        else
+            SK.Print("the settings window is missing. Quit the game completely and start it again: /reload does not read new files.")
+        end
+    elseif cmd == "limit" then
         local n = tonumber(arg)
         if n and n >= 0 and n == math.floor(n) then
             SK.SetLimit(n)
@@ -113,11 +211,13 @@ function SK.Slash(msg)
         if SK.orb then SK.orb:SetShown(SK.db.shown) end
     elseif cmd == "reset" then
         SK.db.pos = nil
-        if SK.orb then
-            SK.orb:ClearAllPoints()
-            SK.orb:SetPoint("CENTER")
+        if InCombatLockdown() then
+            SK.resetPending = true
+            SK.Print("the orb moves back to the centre when combat ends")
+        else
+            SK.ResetOrb()
+            SK.Print("orb moved back to the centre")
         end
-        SK.Print("orb moved back to the centre")
     elseif cmd == "gem" then
         local key = arg:lower()
         if key == "status" then
@@ -136,7 +236,9 @@ function SK.Slash(msg)
             return
         end
         for _, line in ipairs(SK.Rows.Report()) do SK.Print(line) end
+    elseif cmd == "help" then
+        SK.Print(HELP)
     else
-        SK.Print("commands: /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone or status>, /sk rows")
+        SK.Print(HELP)
     end
 end

@@ -27,6 +27,9 @@ function Soulstone.OnCast(spellID, target)
     if not spellID or SK.Compat.SpellName(spellID) ~= Soulstone.SPELL_NAME then return false end
     local name = target or UnitName("target") or "yourself"
     SK.db.soulstone = { target = name, startedAt = Soulstone.Now() }
+    if SK.db.notify.soulstoneGroup and name ~= "yourself" then
+        SK.Chat("Soulstoned " .. name)
+    end
     return true
 end
 
@@ -34,8 +37,10 @@ end
 --   { state = "out", minutes = 27, target = "Bob" }   our soulstone is on someone (green)
 --   { state = "bag", count = 2 }                      soulstones in the bags (purple)
 --   { state = "none" }                                neither (grey)
--- An expired soulstone is forgotten here. Our own soulstone is shown before the bags.
+-- An expired soulstone is forgotten here, and the result then carries expiredOn = the target's name, once.
+-- Our own soulstone is shown before the bags.
 function Soulstone.Status(now, bagCount)
+    local expiredOn
     local s = SK.db and SK.db.soulstone
     if s and s.startedAt then
         local left = s.startedAt + Soulstone.DURATION - now
@@ -43,9 +48,14 @@ function Soulstone.Status(now, bagCount)
             return { state = "out", minutes = math.ceil(left / 60), target = s.target }
         end
         SK.db.soulstone = nil
+        expiredOn = s.target
     end
+    local result
     if bagCount and bagCount > 0 then
-        return { state = "bag", count = bagCount }
+        result = { state = "bag", count = bagCount }
+    else
+        result = { state = "none" }
     end
-    return { state = "none" }
+    result.expiredOn = expiredOn
+    return result
 end

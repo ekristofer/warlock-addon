@@ -2,7 +2,8 @@
 -- Spellstone or Firestone; `/sk gem <type>` picks it). Colours: green while our soulstone is on a target
 -- (soulstone only, with the minutes left), purple while the chosen stone is in the bags (with the count),
 -- grey when there is none. Left-click creates the chosen stone (a secure cast, so it is set out of combat).
--- Right-click will open settings in step 0.5; for now it does nothing (the tooltip says so).
+-- Right-click opens the settings window. It is read in PostClick, which runs after the secure click, so the
+-- secure left-click set-up stays as it is (no Lua OnClick on this button).
 
 local ADDON, ns = ...
 local SK = ns.SK
@@ -59,10 +60,13 @@ function SK.BuildGem(orb)
         else
             GameTooltip:AddLine("This character cannot create one", 0.7, 0.7, 0.7)
         end
-        GameTooltip:AddLine("Right-click: settings (coming in 0.5)", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right-click: settings", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    g:SetScript("PostClick", function(_, button)
+        if button == "RightButton" and SK.OpenSettings then SK.OpenSettings() end
+    end)
 
     SK.gem = g
     SK.UpdateGem()
@@ -100,6 +104,9 @@ function SK.UpdateGem()
     end
     st.title = stone.title
     g.status = st
+    if st.expiredOn and SK.db.notify.soulstoneExpired then
+        SK.Print("your soulstone on " .. st.expiredOn .. " has run out")
+    end
 
     g.fill:SetColorTexture(unpack(COLORS[st.state]))
     if st.state == "out" then
