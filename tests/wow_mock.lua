@@ -136,6 +136,16 @@ function Obj:SetEnabled(v) self.enabled = v and true or false end
 function Obj:Enable() self.enabled = true end
 function Obj:Disable() self.enabled = false end
 function Obj:IsEnabled() return self.enabled end
+-- Look-only calls the addon's drawing helpers make (UI/Style.lua). The mock keeps what a test might check.
+function Obj:SetAlpha(a) self.alpha = a end
+function Obj:GetAlpha() return self.alpha or 1 end
+function Obj:SetTexCoord(...) self.texcoord = { ... } end
+function Obj:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
+function Obj:SetJustifyH() end
+function Obj:SetHighlightTexture(path) self.highlight = newObject("Texture", nil, self) self.highlight.tex = path end
+function Obj:GetHighlightTexture() return self.highlight end
+function Obj:CreateMaskTexture() return newObject("Texture", nil, self) end
+function Obj:AddMaskTexture(m) self.masks = self.masks or {} self.masks[#self.masks + 1] = m end
 function Obj:CreateTexture(name, layer)
     local t = newObject("Texture", nil, self)
     t.layer = layer

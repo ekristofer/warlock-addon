@@ -34,7 +34,8 @@ end)
 
 test("the category buttons stay ordinary buttons", function()
     for _, rf in ipairs(SK.Rows.rows) do
-        eq(rf.cat.template, "UIPanelButtonTemplate", rf.key)
+        check(not tostring(rf.cat.template):find("Secure"), rf.key .. " is not a secure button")
+        check(rf.cat.scripts.OnClick ~= nil, rf.key .. " folds on click")
     end
 end)
 

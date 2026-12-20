@@ -39,13 +39,12 @@ function SK.BuildGem(orb)
     g:SetFrameLevel(orb:GetFrameLevel() + 20)
     g:EnableMouse(true)
 
-    g.border = g:CreateTexture(nil, "BACKGROUND")
-    g.border:SetPoint("TOPLEFT", g, "TOPLEFT", -EDGE, EDGE)
-    g.border:SetPoint("BOTTOMRIGHT", g, "BOTTOMRIGHT", EDGE, -EDGE)
-    g.border:SetColorTexture(unpack(BORDER))
+    -- Round: a pale ring and a colour disc, drawn by UI/Style.lua. The colour disc keeps the state colour.
+    g.border = SK.Style.Disc(g, "BACKGROUND", -1, GEM + 2 * EDGE, { BORDER[1], BORDER[2], BORDER[3] })
+    g.border:SetPoint("CENTER", g, "CENTER", 0, 0)
 
-    g.fill = g:CreateTexture(nil, "ARTWORK")
-    g.fill:SetAllPoints(g)
+    g.fill = SK.Style.Disc(g, "ARTWORK", 0, GEM, COLORS.none)
+    g.fill:SetPoint("CENTER", g, "CENTER", 0, 0)
 
     g.label = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     g.label:SetPoint("CENTER", g, "CENTER", 0, 0)

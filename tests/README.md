@@ -27,6 +27,7 @@ Every test file runs in its own fresh Lua state, and the runner exits with 1 if 
 | `test_shards.lua` | Counting shards, the loose-shard limit, the Delete logic (whole stacks, splits, combat, cursor) |
 | `test_orb.lua` | The orb's numbers, red count, Delete button, click, combat, moving, `/sk` |
 | `test_smoke.lua` | The addon loads, defaults, orb built at login |
+| `test_style.lua` | The look: orb ring, round shapes, count badge, drawn buttons and queue panel, no secure change in combat |
 | `test_rows.lua` | The spell rows: known spells, name check, armour glow, demon outline, Fel Domination, Healthstone, folding, combat deferral |
 | `test_cast.lua` | What a click on a spell button is set up to do: the unit-button template, numbered left and right click attributes, Healthstone item, clearing, combat |
 | `test_gem.lua` | The stone gem: choosing the stone with `/sk gem`, counting it in the bags, the left-click create spell (set out of combat), right-click |

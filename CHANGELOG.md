@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Look (follows the design boards in `design/project/`)
+- The orb is now round: a dark rim, a ring of 36 small dots that light up as your soul bags fill, a purple core with soft highlights, the shard total with a SHARDS caption, and the bag and loose counts under it.
+- The Delete button is a flat red button with a light red border.
+- The stone gem is a round disc with a pale ring.
+- Spell buttons are round with a bronze ring, a dark ring and the spell icon cut round. The Healthstone count sits in a small dark badge, and the armour and demon glow is a gold ring.
+- The category buttons are gold-bordered, filled purple, red or green, with the name in capitals.
+- The summon queue has the board's look: a gold-bronze border, a dark header band with the title in gold, a class-coloured dot on each row, a purple Summon button, a quiet X and a "Clear all" link.
+
+Development
+- New `UI/Style.lua` (colours and drawn shapes; add it to the TOC load order, so restart the game). 8 new tests in `tests/test_style.lua`; 159 tests in total.
+- Guesses, not yet seen in WoW Forever: the round mask texture path (`Interface\CharacterFrame\TempPortraitAlphaMask`), the ring's fullness from soul bag slots, and the highlight on hover.
+
 ## 0.5.0
 
 Settings

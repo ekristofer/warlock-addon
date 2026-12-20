@@ -11,7 +11,7 @@ local Rows = {}
 SK.Rows = Rows
 
 local BTN, GAP, CAT_W = 32, 4, 64
-local GOLD = { 1, 0.82, 0.2, 0.9 }
+local GOLD = { 1, 0.82, 0.2 }
 
 local built        -- the container, a child of the orb
 local rowList = {} -- row frames in order: { key, row, cat, buttons }
@@ -80,15 +80,30 @@ local function makeButton(parent, name, item)
     local b = Rows.NewSecureButton(parent, name)
     b:SetSize(BTN, BTN)
     b.item = item
-    b.edge = b:CreateTexture(nil, "BACKGROUND")
-    b.edge:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
-    b.edge:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
-    b.edge:SetColorTexture(unpack(GOLD))
+    -- Round, as on the board (UI/Style.lua): a gold glow disc (armour missing, demon out), a thin bronze ring, a dark
+    -- ring, the spell icon cut round, and a small dark badge for the count. Drawing only: the secure button is
+    -- untouched.
+    local Style, C = SK.Style, SK.Style.C
+    b.edge = Style.Disc(b, "BACKGROUND", -3, BTN + 8, GOLD)
+    b.edge:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.edge:Hide()
+    b.ring = Style.Disc(b, "BACKGROUND", -2, BTN + 2, C.bronze)
+    b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.dark = Style.Disc(b, "BACKGROUND", -1, BTN, C.ink)
+    b.dark:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints(b)
-    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    Style.Round(b.icon)
+    b.badgeRing = Style.Disc(b, "ARTWORK", 2, 17, C.bronze)
+    b.badgeRing:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 5, -5)
+    b.badge = Style.Disc(b, "ARTWORK", 3, 15, C.ink)
+    b.badge:SetPoint("CENTER", b.badgeRing, "CENTER", 0, 0)
+    b.badgeRing:Hide()
+    b.badge:Hide()
+    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    b.count:SetPoint("CENTER", b.badge, "CENTER", 0, 0)
     buttons[#buttons + 1] = b
     return b
 end
@@ -96,9 +111,12 @@ end
 local function buildRow(container, row)
     local rf = CreateFrame("Frame", nil, container)
     rf.key, rf.row = row.key, row
-    rf.cat = CreateFrame("Button", "ShardkeeperRow" .. row.key, rf, "UIPanelButtonTemplate")
-    rf.cat:SetSize(CAT_W, BTN)
-    rf.cat:SetText(row.title)
+    -- Plain button, drawn like the board's category buttons: gold border, the category's own fill, gold caps.
+    local Style, C = SK.Style, SK.Style.C
+    rf.cat = Style.Button(rf, "ShardkeeperRow" .. row.key, CAT_W, BTN, {
+        border = C.gold, fill = Style.CATEGORY[row.key] or C.orbMid, text = C.goldText, inset = 2,
+    })
+    rf.cat:SetText(row.title:upper())
     rf.cat:SetPoint("LEFT", rf, "LEFT", 0, 0)
     rf.cat:SetScript("OnClick", function() Rows.ToggleFold(row.key) end)
     rf.buttons = {}
@@ -128,6 +146,8 @@ function Rows.Refresh()
     for _, b in ipairs(buttons) do
         if b.item.healthstone then
             b.count:SetText(stones > 0 and tostring(stones) or "")
+            b.badge:SetShown(stones > 0)
+            b.badgeRing:SetShown(stones > 0)
         end
         local glow = false
         if b.plan and b:IsShown() then

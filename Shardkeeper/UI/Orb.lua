@@ -7,6 +7,7 @@ local SK = ns.SK
 local Shards = SK.Shards
 
 local SIZE = 120
+local DOTS, DOT, RING_R = 36, 7, 53 -- the ring is 36 small dots round the rim; the filled ones show soul bag fullness
 local RED = { 1, 0.25, 0.25 }
 local AMBER = { 1, 0.7, 0.2 }
 local WHITE = { 1, 1, 1 }
@@ -71,19 +72,42 @@ function SK.BuildOrb()
         f:SetPoint("CENTER")
     end
 
-    f.disc = f:CreateTexture(nil, "BACKGROUND")
-    f.disc:SetSize(SIZE, SIZE)
-    f.disc:SetPoint("TOP", f, "TOP", 0, 0)
-    f.disc:SetColorTexture(0.08, 0.06, 0.12, 0.9)
+    -- The orb is drawn from round discs (UI/Style.lua), back to front: dark rim, ring of dots, dark ring, the
+    -- purple core and two soft highlights that stand in for the board's gradient. The numbers are on top.
+    local Style, C = SK.Style, SK.Style.C
+    f.rim = Style.Disc(f, "BACKGROUND", -4, SIZE, C.edge)
+    f.rim:SetPoint("TOP", f, "TOP", 0, 0)
+    f.dots = {}
+    for i = 1, DOTS do
+        local a = math.rad(90 - (i - 1) * 360 / DOTS) -- the first dot at the top, clockwise
+        local d = Style.Disc(f, "BACKGROUND", -3, DOT, C.ringOff)
+        d:SetPoint("CENTER", f.rim, "CENTER", math.cos(a) * RING_R, math.sin(a) * RING_R)
+        f.dots[i] = d
+    end
+    f.disc = Style.Disc(f, "BACKGROUND", -2, 96, C.edge)
+    f.disc:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
+    f.core = Style.Disc(f, "BACKGROUND", -1, 90, C.orbMid)
+    f.core:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
+    f.shine = Style.Disc(f, "BACKGROUND", 0, 56, C.orbLight, 0.5)
+    f.shine:SetPoint("CENTER", f.rim, "CENTER", -8, 8)
+    f.shine2 = Style.Disc(f, "BACKGROUND", 1, 28, C.orbLight, 0.45)
+    f.shine2:SetPoint("CENTER", f.rim, "CENTER", -13, 13)
 
     f.total = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    f.total:SetPoint("CENTER", f.disc, "CENTER", 0, 8)
+    f.total:SetPoint("CENTER", f.rim, "CENTER", 0, 12)
+
+    f.caption = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.caption:SetPoint("TOP", f.total, "BOTTOM", 0, -1)
+    f.caption:SetText("SHARDS")
+    f.caption:SetTextColor(C.orbSub[1], C.orbSub[2], C.orbSub[3], 1)
 
     f.detail = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.detail:SetPoint("TOP", f.total, "BOTTOM", 0, -2)
+    f.detail:SetPoint("TOP", f.caption, "BOTTOM", 0, -2)
+    f.detail:SetTextColor(C.orbSub[1], C.orbSub[2], C.orbSub[3], 1)
 
-    f.delete = CreateFrame("Button", "ShardkeeperDelete", f, "UIPanelButtonTemplate")
-    f.delete:SetSize(SIZE, 22)
+    f.delete = Style.Button(f, "ShardkeeperDelete", SIZE, 24, {
+        border = C.redEdge, fill = C.redBg, text = C.redText, font = "GameFontNormal",
+    })
     f.delete:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
     f.delete:SetScript("OnClick", function() SK.DeleteClicked() end)
     f.delete:Hide()
@@ -99,6 +123,28 @@ function SK.SavePosition(f)
     SK.db.pos = { point = point, relPoint = relPoint, x = x, y = y }
 end
 
+-- Room for shards in the soul bags, for the ring. Zero when there is no soul bag.
+local function soulCapacity()
+    local n = 0
+    for bag = 0, Shards.BagCount() do
+        local _, family = C_Container.GetContainerNumFreeSlots(bag)
+        if Shards.IsSoulBag(family) then n = n + (C_Container.GetContainerNumSlots(bag) or 0) end
+    end
+    return n
+end
+
+-- Lights the ring's dots: the share of the soul bags that is full, rounded to a dot. Drawing only.
+function SK.UpdateRing(orb, soul, capacity)
+    local lit = 0
+    if capacity > 0 then lit = math.min(DOTS, math.floor(soul / capacity * DOTS + 0.5)) end
+    local C = SK.Style.C
+    for i, d in ipairs(orb.dots) do
+        local c = i <= lit and C.ringOn or C.ringOff
+        d:SetColorTexture(c[1], c[2], c[3], 1)
+    end
+    orb.lit = lit
+end
+
 -- Redraws the orb from the bags. Returns the scan and the number of loose shards over the limit.
 function SK.Refresh()
     local orb = SK.orb
@@ -109,6 +155,7 @@ function SK.Refresh()
 
     orb.total:SetText(tostring(scan.total))
     orb.detail:SetText(("bag %d, loose %d"):format(scan.soul, scan.loose))
+    SK.UpdateRing(orb, scan.soul, soulCapacity())
 
     -- Under the warning level the total is amber. Over the limit it is red, which wins.
     local low = delete.warn and scan.total < delete.warnBelow
