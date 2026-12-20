@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local SK = ns.SK
 local S = SK.Settings
 
-local WIDTH, HEIGHT = 420, 850
+local WIDTH, HEIGHT = 500, 850
 local LEFT = 18
 local GOLD = { 1, 0.82, 0.2 }
 
@@ -197,20 +197,76 @@ local function build()
         function() return SK.db.summon.enabled end,
         function(v) SK.db.summon.enabled = v end); y = y - 28
 
-    text(f, "Keywords (up to " .. S.KEYWORD_MAX .. ")", LEFT, y, "GameFontNormalSmall"); y = y - 18
+    text(f, "Keywords (up to " .. S.KEYWORD_MAX .. ")", LEFT, y, "GameFontNormalSmall")
+    y = y - 18
+    local kwTop = y
     c.keywords = {}
     for i = 1, S.KEYWORD_MAX do
         local row = {}
-        row.word = text(f, "", LEFT + 8, y - 4)
-        row.x = button(f, "X", WIDTH - 60, y, 26, function()
+        row.word = text(f, "", LEFT + 8, kwTop - (i - 1) * 22 - 4)
+        row.x = button(f, "X", WIDTH - 60, kwTop - (i - 1) * 22, 26, function()
             if row.current then
                 S.Remove(row.current)
                 changed()
             end
         end)
         c.keywords[i] = row
-        y = y - 22
     end
+
+    -- The box, Add, the status line, the listen row and the version move up and down with the number of keywords,
+    -- so the window has no empty gap when the list is short.
+    local status = text(f, "", LEFT, 0, "GameFontDisableSmall")
+    local function add()
+        local raw = c.input:GetText()
+        local ok, why = S.Add(raw)
+        if ok then
+            c.input:SetText("")
+            status:SetText("Added \"" .. S.Clean(raw) .. "\".")
+        else
+            status:SetText(why)
+        end
+        changed()
+    end
+    c.input = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    c.input:SetSize(300, 20)
+    c.input:SetAutoFocus(false)
+    c.input:SetMaxLetters(S.KEYWORD_LEN)
+    c.input:SetScript("OnEnterPressed", add)
+    c.add = button(f, "Add", WIDTH - 90, 0, 60, add)
+
+    c.listenLabel = text(f, "Listen in", LEFT, 0)
+    c.listen = {}
+    local listenBtns = {}
+    for i, key in ipairs({ "party", "raid", "whisper" }) do
+        local title = ({ party = "Party", raid = "Raid", whisper = "Whispers" })[key]
+        c.listen[key] = toggle(f, title, LEFT + 100 + (i - 1) * 126, 0, 110,
+            function() return SK.db.summon.listen[key] ~= false end,
+            function(v) SK.db.summon.listen[key] = v end)
+        listenBtns[i] = c.listen[key]
+    end
+
+    c.version = text(f, "", LEFT, 0, "GameFontDisableSmall")
+
+    local function placeBelow()
+        local n = math.min(#S.Keywords(), S.KEYWORD_MAX)
+        local iy = kwTop - n * 22 - 6
+        c.input:ClearAllPoints()
+        c.input:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 8, iy)
+        c.add:ClearAllPoints()
+        c.add:SetPoint("TOPLEFT", f, "TOPLEFT", WIDTH - 90, iy)
+        status:ClearAllPoints()
+        status:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT, iy - 26)
+        local ly = iy - 56
+        c.listenLabel:ClearAllPoints()
+        c.listenLabel:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT, ly - 4)
+        for i, b in ipairs(listenBtns) do
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 100 + (i - 1) * 126, ly)
+        end
+        c.version:ClearAllPoints()
+        c.version:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT, ly - 34)
+    end
+
     refreshers[#refreshers + 1] = function()
         local list = S.Keywords()
         for i, row in ipairs(c.keywords) do
@@ -224,44 +280,12 @@ local function build()
                 row.x:Hide()
             end
         end
+        placeBelow()
     end
-
-    c.input = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    c.input:SetSize(230, 20)
-    c.input:SetPoint("TOPLEFT", f, "TOPLEFT", LEFT + 8, y)
-    c.input:SetAutoFocus(false)
-    c.input:SetMaxLetters(S.KEYWORD_LEN)
-
-    local status = text(f, "", LEFT, y - 26, "GameFontDisableSmall")
-    local function add()
-        local raw = c.input:GetText()
-        local ok, why = S.Add(raw)
-        if ok then
-            c.input:SetText("")
-            status:SetText("Added \"" .. S.Clean(raw) .. "\".")
-        else
-            status:SetText(why)
-        end
-        changed()
-    end
-    c.input:SetScript("OnEnterPressed", add)
-    c.add = button(f, "Add", LEFT + 250, y, 60, add)
-    y = y - 52
-
-    text(f, "Listen in", LEFT, y - 4)
-    c.listen = {}
-    for i, key in ipairs({ "party", "raid", "whisper" }) do
-        local title = ({ party = "Party", raid = "Raid", whisper = "Whispers" })[key]
-        c.listen[key] = toggle(f, title, LEFT + 100 + (i - 1) * 106, y, 100,
-            function() return SK.db.summon.listen[key] ~= false end,
-            function(v) SK.db.summon.listen[key] = v end)
-    end
-    y = y - 30
-
-    c.version = text(f, "", LEFT, y, "GameFontDisableSmall")
     refreshers[#refreshers + 1] = function()
         c.version:SetText("Settings version " .. tostring(SK.db.version))
     end
+    placeBelow()
 
     f:Hide()
     f.status = status

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1
+
+Fixes
+- The orb showed 0 soul shards on WoW Forever although the soul bag was full. A shard is now recognised by its name as well as by its ID, and the ID is read from the item link when the game gives no ID field.
+- `/sk shards` lists each bag (and whether it is a soul bag) and every item in it, with its ID, name and whether it counts as a shard. Send that output if the count is still wrong.
+- The Settings window fits: it is wider, and the keyword box, its Add button and the listen row move up and down with the number of keywords, so there is no empty gap when the list is short.
+
+Development
+- 5 new tests in `tests/test_shards.lua`; 164 tests in total.
+- Guesses, not yet checked in WoW Forever: the name "Soul Shard" for the shard item, and the soul bag family bit (4), which still decides only the soul/loose split.
+
 ## Unreleased
 
 Groups
