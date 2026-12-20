@@ -16,7 +16,7 @@ end
 
 -- The gem's bright ring carries the state's colour (the fill is a dark shade of it).
 local function colour(g)
-    local c = g.border.texture
+    local c = g.border.colour
     return c[1], c[2], c[3]
 end
 

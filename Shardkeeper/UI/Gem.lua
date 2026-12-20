@@ -10,7 +10,7 @@ local ADDON, ns = ...
 local SK = ns.SK
 
 local GEM = 36                     -- the button, and the dark line round the fill
-local RING, FILL, SYMBOL = 40, 31, 17 -- the bright ring, the dark fill and the symbol, across
+local RING, FILL, SYMBOL = 40, 32, 18 -- the bright ring, the dark fill and the symbol, across
 local OFFSET_X, OFFSET_Y = 40, -45 -- the gem's centre, from the disc's centre: on its lower right edge, as on the board
 -- Per state: the ring, the fill and the symbol (the board's soulstone gem for "out", its Soulstone button for "bag";
 -- "none" is my guess in the board's quiet browns).
@@ -64,7 +64,8 @@ function SK.BuildGem(orb)
     -- The gem is a secure (protected) button, so it is anchored to the orb frame itself, never to a texture on it: the
     -- game refuses that. The disc's centre is (60, -60) from the orb's top left corner.
     g:SetPoint("CENTER", orb, "TOPLEFT", 60 + OFFSET_X, -60 + OFFSET_Y)
-    g:SetFrameStrata("HIGH")
+    -- The orb's own strata, only a higher level: above the orb and its rows, under other windows (it was HIGH
+    -- strata before 1.0, which drew it over every window).
     g:SetFrameLevel(orb:GetFrameLevel() + 20)
     g:EnableMouse(true)
 
@@ -76,7 +77,8 @@ function SK.BuildGem(orb)
     g.line:SetPoint("CENTER", g, "CENTER", 0, 0)
     g.fill = Style.Disc(g, "BACKGROUND", -1, FILL, LOOKS.none.fill)
     g.fill:SetPoint("CENTER", g, "CENTER", 0, 0)
-    g.symbol = Style.Strokes(g, "gem", SYMBOL, 1.6, LOOKS.none.symbol, "ARTWORK", 1, 0, -0.5)
+    g.symbol = Style.Symbol(g, "gem", SYMBOL, LOOKS.none.symbol, "ARTWORK", 1, 0, 0)
+    Style.RoundHighlight(g, RING)
 
     g:SetScript("OnEnter", function(self)
         if not self.status then return end
@@ -139,8 +141,8 @@ function SK.UpdateGem()
 
     local look = LOOKS[st.state]
     g.look = st.state
-    g.border:SetColorTexture(look.ring[1], look.ring[2], look.ring[3], 1)
-    g.fill:SetColorTexture(look.fill[1], look.fill[2], look.fill[3], 1)
+    SK.Style.Paint(g.border, look.ring)
+    SK.Style.Paint(g.fill, look.fill)
     SK.Style.Recolor(g.symbol, look.symbol)
     SK.ApplyGem()
 end

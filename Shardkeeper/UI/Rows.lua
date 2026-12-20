@@ -18,7 +18,7 @@ local CAT, CAT_RING = 30, 3 -- the group button: colour disc and gold ring width
 local function catSpots()
     local spots = {}
     for i, y in ipairs({ 50, 14, -22 }) do
-        spots[i] = { math.sqrt(80 * 80 - y * y), y }
+        spots[i] = { math.floor(math.sqrt(80 * 80 - y * y) + 0.5), y } -- whole pixels
     end
     return spots
 end
@@ -98,7 +98,7 @@ local function makeButton(parent, name, item)
     -- ring, the spell icon cut round, and a small dark badge for the count. Drawing only: the secure button is
     -- untouched.
     local Style, C = SK.Style, SK.Style.C
-    b.edge = Style.Disc(b, "BACKGROUND", -3, BTN + 8, GOLD)
+    b.edge = Style.Disc(b, "BACKGROUND", -3, BTN + 16, GOLD, 1, "glow")
     b.edge:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.edge:Hide()
     b.ring = Style.Disc(b, "BACKGROUND", -2, BTN + 2, C.bronze)
@@ -126,6 +126,7 @@ local function makeButton(parent, name, item)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    Style.RoundHighlight(b, BTN)
     buttons[#buttons + 1] = b
     return b
 end
@@ -133,8 +134,8 @@ end
 -- Gold ring colours: full gold while the group is open, a dimmer gold while it is closed.
 local RING_OPEN, RING_SHUT = { 0.91, 0.78, 0.45 }, { 0.62, 0.52, 0.3 }
 
--- The group's round button: gold ring, the group's flat colour and a clean symbol drawn from plain shapes
--- (UI/Style.lua; guesses: the shapes are mine, not the board's art). A plain button: the spell buttons it opens
+-- The group's round button: gold ring, the group's flat colour and the board's symbol (smooth art from Media/), with
+-- a round hover highlight. A plain button: the spell buttons it opens
 -- move only out of combat (see Rows.Apply).
 local function buildGroup(orb, row)
     local Style, C = SK.Style, SK.Style.C
@@ -145,13 +146,8 @@ local function buildGroup(orb, row)
     g.ring:SetPoint("CENTER", g, "CENTER", 0, 0)
     g.fill = Style.Disc(g, "BACKGROUND", -1, CAT, Style.CATEGORY[row.key] or C.orbMid)
     g.fill:SetPoint("CENTER", g, "CENTER", 0, 0)
-    g.glyph = Style.Glyph(g, row.key == "buffs" and "shield" or row.key == "demons" and "horns" or "gem",
-        C.goldText, Style.CATEGORY[row.key] or C.orbMid)
-    if g.SetHighlightTexture then
-        g:SetHighlightTexture(Style.WHITE, "ADD")
-        local hl = g.GetHighlightTexture and g:GetHighlightTexture()
-        if hl and hl.SetAlpha then hl:SetAlpha(0.12) end
-    end
+    g.glyph = Style.Glyph(g, row.key == "buffs" and "shield" or row.key == "demons" and "horns" or "gem", C.goldText)
+    Style.RoundHighlight(g, CAT + 2 * CAT_RING)
     g:SetScript("OnClick", function() Rows.ToggleFold(row.key) end)
     g:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -196,7 +192,7 @@ function Rows.Refresh()
     local C = SK.Style.C
     for _, rf in ipairs(rowList) do
         local c = Rows.IsFolded(rf.key) and RING_SHUT or RING_OPEN
-        rf.cat.ring:SetColorTexture(c[1], c[2], c[3], 1)
+        SK.Style.Paint(rf.cat.ring, c)
     end
     local stones = SK.Stones.Count("healthstone")
     local family = Compat.PetFamily()

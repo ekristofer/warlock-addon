@@ -82,7 +82,7 @@ function Obj:GetParent() return self.parent end
 function Obj:SetAttribute(k, v) guard(self) self.attrs = self.attrs or {} self.attrs[k] = v end
 function Obj:GetAttribute(k) return self.attrs and self.attrs[k] end
 function Obj:RegisterForClicks() end
-function Obj:SetTexture(t) self.tex = t end
+function Obj:SetTexture(t, _, _, filter) self.tex = t self.filter = filter end
 function Obj:IsShown() return self.shown end
 function Obj:IsVisible() return self.shown end
 function Obj:SetText(t) self.text = t end
@@ -167,7 +167,13 @@ function Obj:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
 function Obj:SetJustifyH() end
 function Obj:SetRotation(r) self.rotation = r end
 function Obj:SetWordWrap() end
-function Obj:SetHighlightTexture(path) self.highlight = newObject("Texture", nil, self) self.highlight.tex = path end
+function Obj:SetHighlightTexture(path)
+    if type(path) == "table" then self.highlight = path return end
+    self.highlight = newObject("Texture", nil, self)
+    self.highlight.tex = path
+end
+function Obj:SetBlendMode(m) self.blend = m end
+function Obj:SetClipsChildren(v) self.clips = v end
 function Obj:GetHighlightTexture() return self.highlight end
 function Obj:CreateMaskTexture() return newObject("Texture", nil, self) end
 function Obj:AddMaskTexture(m) self.masks = self.masks or {} self.masks[#self.masks + 1] = m end

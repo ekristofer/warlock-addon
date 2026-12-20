@@ -31,15 +31,8 @@ function SK.BuildMinimap()
     b.bg:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints(b)
-    b.icon:SetTexture(SK.ICON)
-    if b.SetHighlightTexture then
-        b:SetHighlightTexture(SK.Style.WHITE, "ADD")
-        local hl = b.GetHighlightTexture and b:GetHighlightTexture()
-        if hl then
-            if hl.SetAlpha then hl:SetAlpha(0.12) end
-            SK.Style.Round(hl)
-        end
-    end
+    SK.Style.Art(b.icon, SK.ICON)
+    SK.Style.RoundHighlight(b)
 
     b:SetScript("OnClick", function() SK.ToggleSettings() end)
     b:SetScript("OnEnter", function(self)

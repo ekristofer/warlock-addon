@@ -16,3 +16,5 @@ First release on CurseForge.
 - Demon Skin was missing from Buffs.
 - Higher Healthstone ranks were not counted or used.
 - Spells named with their rank, and spells with other IDs on WoW Forever, were hidden.
+- The stone gem drew over other windows.
+- Round buttons had square hover highlights, and the shapes looked pixely.

@@ -21,7 +21,8 @@ Shardkeeper/            the addon; the only folder that ships
   Core/                 settings, events, slash command (/sk), shard logic
   UI/                   frames and widgets (the orb)
   Features/             larger features (the summon queue)
-  Media/                textures (Icon.tga: minimap button, addon list, compartment)
+  Media/                textures: Icon.tga, and the smooth round art (Circle, Ring, RingHalf, Core, Glow, symbols)
+tools/                  never shipped; make_art.py redraws Media/*.tga (python3 -I tools/make_art.py, needs Pillow)
 tests/                  never shipped
   wow_mock.lua          stand-in for the WoW client
   testlib.lua           test, check, eq and helpers
@@ -46,6 +47,7 @@ What we learned in game. Check these before writing code that touches the client
 - **One item delete per click goes through** (PR #5: the game removed one shard per click while the addon reported all of them). Since 1.0 Delete is honestly one shard per click ("Delete 1 of 3"). A delete is not trusted at once: it waits for the next bag update (or a rescan after `Shards.CONFIRM_SECS`) to show the shard gone. Trust the rescan, never the call.
 - **A frame that holds secure buttons is protected too** (the orb, `ShardkeeperRows`, the summon pop-up and its rows): showing, hiding, moving or resizing it in combat is refused like a secure button. Defer those to `PLAYER_REGEN_ENABLED`; in combat change only text and colours. The mock counts these writes in `Mock.protectedWrites`.
 - **Spell buttons cast with `SecureUnitButtonTemplate` and numbered attributes: confirmed in game** (0.2.2). Never `SetScript("OnClick")` on a secure cast button: it blocked the gem's cast (fixed in 0.3.2). `PostClick` is fine for drawing. Child frames must sit above the orb's frame level to be seen and clicked.
+- **Shapes are shipped art, not built from squares** (Kristofer found the 0.5 look pixely). Use `Style.Disc`/`Style.Symbol`/`Style.Art` (white `.tga`, power of two, trilinear filtering, tinted with `Style.Paint`), round highlights with `Style.RoundHighlight`, and whole-pixel sizes and offsets. Don't raise frame strata to sit on top (the gem was HIGH and drew over every window): use a higher frame level in the orb's strata.
 - **Character names have a first and last name with a space** ("Aldrin Holloway"), and may end in `-Realm`.
 - **Bag updates are bundled**: one handler in `Core/Core.lua` (`SK.BagsChanged`, after `SK.BAG_DELAY`) reads the bags once for the orb, the gem, the rows and the delete check. Don't register `BAG_UPDATE` anywhere else. Tests call `T.Bags()` (fire, then flush the delay).
 - **Spell names can carry a rank in brackets** on older-style clients ("Create Healthstone (Major)"); `Compat.KnownName` accepts that, and the button casts the game's own name. Every spell lists all rank IDs, highest first, and when no listed ID is known the name is looked up in the spellbook (`Compat.SpellIdByName`), because WoW Forever numbers some spells differently. `/sk rows` lists spellbook spells that no row has.

@@ -43,8 +43,8 @@ test("the gem shows grey when the chosen stone is not in the bags", function()
     SK.SetGemStone("firestone")
     eq(gemStatus().state, "none")
     eq(SK.gem.look, "none")
-    check(SK.gem.symbol and #SK.gem.symbol == 6, "the board's gem symbol")
-    local f = SK.gem.fill.texture
+    eq(SK.gem.symbol.kind, "gem", "the board's gem symbol")
+    local f = SK.gem.fill.colour
     check(f[1] < 0.2 and f[2] < 0.2, "a dark fill, not a bright one")
 end)
 
@@ -136,7 +136,8 @@ test("the gem sits on the orb's lower right edge, above the orb and the rows", f
     check(dx > 0 and dy < 0, "lower right of the disc's centre")
     check(math.sqrt(dx * dx + dy * dy) < 65, "on the disc's edge, not off it")
     check(SK.gem:GetFrameLevel() > SK.orb:GetFrameLevel(), "raised above the orb")
-    eq(SK.gem:GetFrameStrata(), "HIGH")
+    eq(SK.gem:GetFrameStrata(), SK.orb:GetFrameStrata(), "the orb's own strata, so other windows cover it")
+    check(SK.Queue.frame:GetFrameStrata() ~= "HIGH", "the summon pop-up too")
     check(SK.gem:IsMouseEnabled(), "takes the mouse")
 end)
 

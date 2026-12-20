@@ -242,7 +242,7 @@ function Q.Refresh()
             row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(HEADER + (i - 1) * (ROW_H + GAP)))
             row.name:SetText(e.name)
             row.name:SetTextColor(e.colour[1], e.colour[2], e.colour[3], 1)
-            row.dot:SetColorTexture(e.colour[1], e.colour[2], e.colour[3], 1)
+            SK.Style.Paint(row.dot, e.colour)
             row.info:SetText(Q.InfoText(e))
             setSecure(row, macroFor(e))
             if row.summoning ~= e then row.summon.label:SetText("Summon") end
@@ -327,7 +327,7 @@ function SK.BuildQueue()
     entries, pending = {}, false
     builtFor = orb
     frame = CreateFrame("Frame", "ShardkeeperQueue", UIParent)
-    frame:SetFrameStrata("HIGH")
+    -- The normal strata (as the orb), so other windows cover it; a higher level keeps it over the orb.
     frame:SetFrameLevel(orb:GetFrameLevel() + 30)
     frame:SetPoint("TOP", orb, "BOTTOM", 0, -6)
     frame:SetSize(ROW_W, HEADER)

@@ -1,39 +1,80 @@
 -- The look: the orb's ring, round shapes, the count badge, and that the drawing never touches a secure frame in combat.
 
-local function lit(orb)
-    local n = 0
-    for _, t in ipairs(orb.segs) do
-        if t.texture and t.texture[1] > 0.6 then n = n + 1 end
-    end
-    return n
-end
-
-test("the orb ring fills with the soul bag: 5 of 6 slots lights 100 of 120 segments", function()
+test("the orb ring fills with the soul bag: 5 of 6 slots lights five sixths of the ring", function()
     T.StandardBags()
     SK.Refresh()
-    eq(#SK.orb.segs, 120)
-    eq(SK.orb.lit, 100)
-    eq(lit(SK.orb), 100)
+    check(math.abs(SK.orb.fill - 5 / 6) < 0.001, "share " .. SK.orb.fill)
+    local right, left = SK.orb.halves[1], SK.orb.halves[2]
+    check(right:IsShown() and left:IsShown(), "past half: both halves lit")
+    eq(right.turned, 0, "the right half is whole")
+    check(math.abs(left.turned - 120) < 0.01, "the left half turned to 300 degrees: " .. left.turned)
+    check(math.abs(left.rotation + math.rad(120)) < 0.001, "turned clockwise (negative in the game)")
+end)
+
+test("under half full only the right half shows, turned back from the top", function()
+    Mock.SetBag(1, SK.Shards.SOUL_BAG_FLAG, 8, { { 6265, 1 }, { 6265, 1 } })
+    SK.Refresh()
+    eq(SK.orb.fill, 0.25)
+    check(SK.orb.halves[1]:IsShown(), "right half shown")
+    check(not SK.orb.halves[2]:IsShown(), "left half hidden")
+    eq(SK.orb.halves[1].turned, -90, "lights 0 to 90 degrees")
 end)
 
 test("the ring is empty when there is no soul bag", function()
     Mock.SetBag(0, 0, 16, { { 6265, 3 } })
     SK.Refresh()
-    eq(SK.orb.lit, 0)
-    eq(lit(SK.orb), 0)
+    eq(SK.orb.fill, 0)
+    check(not SK.orb.halves[1]:IsShown() and not SK.orb.halves[2]:IsShown(), "nothing lit")
 end)
 
-test("ring segments lie along the ring: the first at the top, turned to follow it", function()
-    local t = SK.orb.segs[1]
-    local _, _, _, x, y = t:GetPoint()
-    check(math.abs(x) < 1 and y > 50, "first segment at the top")
-    eq(t.rotation, 0)
-    check(SK.orb.segs[31].rotation ~= 0, "a quarter round it is turned")
+test("each half ring is seen through its own half of the orb, a plain frame that clips", function()
+    for i, t in ipairs(SK.orb.halves) do
+        local clip = t:GetParent()
+        eq(clip.clips, true, "clips its children")
+        eq(clip.hasSecure, nil, "a plain frame, not protected")
+        eq(clip.w, 60, "half the orb wide")
+    end
+    eq(SK.orb.canClip, true)
 end)
 
-test("the orb's discs are cut round with a mask", function()
-    check(SK.orb.core.masks and #SK.orb.core.masks == 1, "core is masked")
-    check(SK.gem.fill.masks and #SK.gem.fill.masks == 1, "gem is round")
+test("the shapes are the shipped smooth art, tinted, with smooth filtering", function()
+    eq(SK.orb.rim.tex, SK.Style.ART.ring)
+    eq(SK.orb.core.tex, SK.Style.ART.core, "the core is the pre-drawn gradient")
+    eq(SK.gem.fill.tex, SK.Style.ART.circle)
+    check(SK.gem.fill.colour ~= nil, "tinted")
+    eq(SK.gem.fill.filter, "TRILINEAR")
+    for _, path in pairs(SK.Style.ART) do
+        local file = path:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/") .. ".tga"
+        local f = io.open(file, "rb")
+        check(f ~= nil, file .. " ships")
+        if f then f:close() end
+    end
+end)
+
+test("spell icons are cut round with the shipped circle", function()
+    local b = SK.Rows.rows[1].buttons[1]
+    check(b.icon.masks and #b.icon.masks == 1, "masked")
+    eq(b.icon.mask.tex, SK.Style.ART.circle)
+end)
+
+test("every hover highlight is round: groups, spell buttons, the gem and the minimap button", function()
+    local list = { SK.Rows.rows[1].cat, SK.Rows.rows[1].buttons[1], SK.gem, SK.minimap }
+    for i, b in ipairs(list) do
+        local hl = b:GetHighlightTexture()
+        check(hl ~= nil and hl.tex == SK.Style.ART.circle, "round highlight " .. i)
+    end
+end)
+
+test("sizes and offsets are whole pixels", function()
+    for _, rf in ipairs(SK.Rows.rows) do
+        local _, _, _, x, y = rf.cat:GetPoint()
+        if x then eq(x, math.floor(x), rf.key .. " x") eq(y, math.floor(y), rf.key .. " y") end
+    end
+    Mock.Drag(SK.orb, "CENTER", UIParent, "CENTER", 10.4, -3.6)
+    eq(SK.db.pos.x, 10)
+    eq(SK.db.pos.y, -4)
+    local _, _, _, x = SK.orb:GetPoint()
+    eq(x, 10, "the orb snaps to the saved whole pixel")
 end)
 
 test("under the orb: only the soulstone lines, and the Delete button when over the limit", function()
@@ -49,26 +90,6 @@ test("under the orb: only the soulstone lines, and the Delete button when over t
     check(SK.orb.delete:IsShown(), "Delete shown")
     eq(SK.OrbTooltip()[3][3][1], 1, "red over the limit")
     check(SK.orb.stoneTitle:GetText() ~= nil, "stone title set")
-end)
-
-test("the orb is as on the board: a thin ring out to the edge, a dark line, a gradient core", function()
-    local _, _, _, x, y = SK.orb.segs[1]:GetPoint()
-    local w, h = SK.orb.segs[1]:GetSize()
-    check(y + h / 2 <= 60 and y + h / 2 >= 59, "the ring reaches the orb's edge")
-    check(#SK.orb.glow >= 10, "the core is a gradient of discs")
-    eq(SK.orb.core, SK.orb.glow[1], "the outermost disc is the core")
-    local outer, inner = SK.orb.glow[1].texture, SK.orb.glow[#SK.orb.glow].texture
-    check(inner[1] > outer[1] and inner[3] > outer[3], "lighter toward the middle")
-    local _, _, _, ix, iy = SK.orb.glow[#SK.orb.glow]:GetPoint()
-    check(ix < 0 and iy > 0, "the light spot is up and to the left")
-end)
-
-test("symbols are drawn from the board's paths, one bar per straight piece", function()
-    local f = CreateFrame("Frame", nil, UIParent)
-    local gem = SK.Style.Strokes(f, "gem", 16, 1.5, { 1, 1, 1 })
-    eq(#gem, 6, "five sides and the crown line")
-    check(#SK.Style.Strokes(f, "shield", 16, 1.5, { 1, 1, 1 }) >= 8, "the shield's curves are cut into pieces")
-    check(#SK.Style.Strokes(f, "horns", 16, 1.5, { 1, 1, 1 }) >= 9, "horns: a bowl, a stem and a dome")
 end)
 
 test("a spell button shows a count badge only when it has a count", function()
@@ -108,7 +129,7 @@ test("the queue pop-up has its panel, and a row has a class-coloured dot", funct
     local row = SK.Queue.rows[1]
     check(SK.Queue.frame.border ~= nil and SK.Queue.frame.head ~= nil, "panel border and header drawn")
     local c = SK.Queue.Entries()[1].colour
-    eq(row.dot.texture[1], c[1])
+    eq(row.dot.colour[1], c[1])
     check(row.summon.border ~= nil, "Summon is drawn with a border")
     eq(row.summon.template, "SecureUnitButtonTemplate")
 end)
@@ -180,14 +201,14 @@ end)
 groupTest("an open group's ring is brighter than a closed one's", function()
     closeAll()
     local g = SK.Rows.rows[2].cat
-    local closed = g.ring.texture[1]
+    local closed = g.ring.colour[1]
     Mock.Click(g)
-    check(g.ring.texture[1] > closed, "brighter when open")
+    check(g.ring.colour[1] > closed, "brighter when open")
 end)
 
 groupTest("each group has a drawn symbol", function()
     for _, rf in ipairs(SK.Rows.rows) do
-        check(rf.cat.glyph and #rf.cat.glyph >= 2, rf.key .. " symbol")
+        check(rf.cat.glyph and rf.cat.glyph.kind ~= nil, rf.key .. " symbol")
     end
 end)
 

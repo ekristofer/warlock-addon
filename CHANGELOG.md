@@ -28,6 +28,14 @@ Summon queue
 - Summon reads "Summoning..." for a few seconds after you click it.
 - In combat the pop-up no longer changes anything the game protects. Rows keep their person (so Summon can never be for someone else); one who leaves is greyed out as "left the queue", and one who joins is said in chat and added when combat ends.
 
+Look (smoother)
+- The round shapes are now smooth: circles, the orb's ring, the purple core, the glow and the Buffs, Demons and Utility symbols are small high-resolution pictures shipped with the addon, drawn with soft edges and scaled smoothly by the game. Before they were built from many small squares and thin bars, which looked pixely.
+- The orb's ring fills as one smooth arc (two half rings turned into place) instead of 120 little segments.
+- Hovering a group button, a spell button, the stone gem or the minimap button lights a circle, not a square.
+- The armour and demon glow is a soft halo.
+- Sizes and offsets are whole pixels, and the orb snaps to a whole pixel when you let go of it.
+- The stone gem and the summon pop-up no longer draw over other windows (bags, the map, the spellbook). They sit in the orb's own layer, just above the orb.
+
 Orb and minimap
 - `/sk hide` and `/sk show` in combat wait until combat ends instead of being refused by the game. `/sk reset` and dragging already did.
 - The minimap button is round, with Shardkeeper's own icon. The icon also shows in the addon list, and the addons button by the minimap (the addon compartment) opens the settings.
@@ -36,9 +44,10 @@ Development
 - One bag handler for the whole addon: bag updates are bundled (0.1 seconds), and the bags are read once for the orb, the gem, the rows and the delete check. One bag walk (`Shards.Walk`) serves the shard count, the ring, the stones and `/sk shards`.
 - One spell check (`Compat.KnownName` and `Compat.Resolve`) serves the rows, the gem and the stones. `Compat.IsSpellKnown` asks `C_SpellBook` first.
 - The test client now counts a change to a frame that holds secure buttons (the orb, the rows, the summon pop-up) in combat, as the game refuses it. That found the summon queue problem above.
+- The art is drawn by `tools/make_art.py` (Pillow, never shipped) into `Media/`: Circle (also the mask for round spell icons, in place of the game's portrait mask), Ring, RingHalf, Core, Glow, Shield, Horns and Gem. Power-of-two sizes, set with trilinear filtering.
 - New: `Media/Icon.tga`, the TOC's `IconTexture` and `AddonCompartmentFunc`, `README.md`, `LICENSE`, `CHANGELOG_CURSEFORGE.md` and `.gitattributes`. Restart the game after copying (new file).
-- 17 new tests, and the delete and queue tests rewritten for the new behaviour; 201 tests in total.
-- Guesses, not yet checked in WoW Forever: the rank IDs for every spell and stone, Summon Incubus's ID (713) and its pet family name, the zone lookup, the cooldown and reagent functions, and that the icon .tga loads.
+- 19 new tests, and the delete, queue and look tests rewritten for the new behaviour; 203 tests in total.
+- Guesses, not yet checked in WoW Forever: the rank IDs for every spell and stone, Summon Incubus's ID (713) and its pet family name, the zone lookup, the cooldown and reagent functions, that the .tga art loads, and that this client has frame clipping (`SetClipsChildren`) and texture turning for the ring (without them the whole ring brightens with the share instead).
 
 ## 0.5.4
 
