@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+Soulstone
+- A soulstone gem on the upper left edge of the orb. Green while your soulstone is on someone, with the minutes left on it; purple while a soulstone is in your bags, with how many; grey when there is neither. Hover it for the details (the target's name, the count).
+- Casting a soulstone on a target starts the 30-minute timer, and it is kept through a reload. When the time runs out, the gem falls back to the bags.
+- The gem is for information only in this version: it does not cast anything when clicked.
+
+Development
+- 12 new tests in `tests/test_soulstone.lua`; 77 tests in total.
+- Guesses, not yet checked in WoW Forever: the soulstone item IDs (5232 to 5235, 16895, 16896, 22116), the 30-minute duration, and the spell name "Soulstone Resurrection" that starts the timer.
+
 ## 0.2.2
 
 Fixes

@@ -85,6 +85,7 @@ function SK.Refresh()
         orb.delete:Hide()
     end
     orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not Shards.IsQueueing())
+    if SK.UpdateGem then SK.UpdateGem() end
     return scan, extra
 end
 

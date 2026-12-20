@@ -13,6 +13,12 @@ Mock = {
 NUM_BAG_SLOTS = 4
 SlashCmdList = {}
 
+-- Clock and target: the tests move time with Mock.now and pick a target with Mock.targetName.
+function time() return Mock.now end
+function UnitName(unit)
+    if unit == "target" then return Mock.targetName end
+end
+
 ---------------------------------------------------------------------------
 -- Frames, textures and font strings
 ---------------------------------------------------------------------------
@@ -165,6 +171,7 @@ function Mock.Reset()
     Mock.inCombat = false
     Mock.deleted = 0
     Mock.protectedWrites = 0
+    Mock.targetName = nil -- name of the target, for UnitName("target")
     Mock.spells = {}   -- spell ID -> the name the game gives it, for spells the character knows
     Mock.auras = {}    -- names of the player's buffs, in order
     Mock.pet = nil     -- creature family of the active pet, or nil
