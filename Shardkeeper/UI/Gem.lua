@@ -1,21 +1,24 @@
 -- The stone gem on the orb's lower right edge. It tracks one chosen warlock stone (Healthstone, Soulstone,
--- Spellstone or Firestone; `/sk gem <type>` picks it). Colours: green while our soulstone is on a target
--- (soulstone only, with the minutes left), purple while the chosen stone is in the bags (with the count),
--- grey when there is none. Left-click creates the chosen stone (a secure cast, so it is set out of combat).
+-- Spellstone or Firestone; `/sk gem <type>` picks it). Drawn as on the Main board: a dark disc in the state's
+-- colour with a bright ring and the board's gem symbol. Green while our soulstone is on a target (soulstone only),
+-- purple while the chosen stone is in the bags, grey when there is none. The minutes and the count are in the line
+-- under the orb, not on the gem. Left-click creates the chosen stone (a secure cast, so it is set out of combat).
 -- Right-click opens the settings window. It is read in PostClick, which runs after the secure click, so the
 -- secure left-click set-up stays as it is (no Lua OnClick on this button).
 
 local ADDON, ns = ...
 local SK = ns.SK
 
-local GEM = 30
-local EDGE = 2                 -- width of the pale border, drawn around the coloured square
-local OFFSET_X, OFFSET_Y = 41, -46 -- the gem's centre, from the disc's centre: on its lower right edge, as on the board
-local BORDER = { 0.95, 0.85, 0.55 }
-local COLORS = {
-    out  = { 0.2, 0.9, 0.3 },
-    bag  = { 0.65, 0.35, 1 },
-    none = { 0.45, 0.45, 0.45 },
+local GEM = 36                     -- the button, and the dark line round the fill
+local RING, FILL, SYMBOL = 40, 31, 17 -- the bright ring, the dark fill and the symbol, across
+local OFFSET_X, OFFSET_Y = 40, -45 -- the gem's centre, from the disc's centre: on its lower right edge, as on the board
+-- Per state: the ring, the fill and the symbol (the board's soulstone gem for "out", its Soulstone button for "bag";
+-- "none" is my guess in the board's quiet browns).
+local hex = SK.Style.hex
+local LOOKS = {
+    out  = { ring = hex("6fd47f"), fill = hex("1d3b22"), symbol = hex("a6f0b1") },
+    bag  = { ring = hex("b07cff"), fill = hex("3b2350"), symbol = hex("d9b3ff") },
+    none = { ring = hex("6b625a"), fill = hex("2a2622"), symbol = hex("9c907f") },
 }
 
 local function describe(st)
@@ -31,7 +34,7 @@ end
 function SK.SetStoneText(st, stone)
     local orb = SK.orb
     if not orb then return end
-    local c, title, sub = COLORS[st.state], nil, nil
+    local c, title, sub
     if st.state == "out" then
         local me = UnitName and UnitName("player")
         title = "Soulstone \194\183 " .. st.minutes .. "m"
@@ -65,15 +68,15 @@ function SK.BuildGem(orb)
     g:SetFrameLevel(orb:GetFrameLevel() + 20)
     g:EnableMouse(true)
 
-    -- Round: a pale ring and a colour disc, drawn by UI/Style.lua. The colour disc keeps the state colour.
-    g.border = SK.Style.Disc(g, "BACKGROUND", -1, GEM + 2 * EDGE, { BORDER[1], BORDER[2], BORDER[3] })
+    -- Round (UI/Style.lua): the state's ring, a dark line, the state's dark fill and the gem symbol.
+    local Style = SK.Style
+    g.border = Style.Disc(g, "BACKGROUND", -3, RING, LOOKS.none.ring)
     g.border:SetPoint("CENTER", g, "CENTER", 0, 0)
-
-    g.fill = SK.Style.Disc(g, "ARTWORK", 0, GEM, COLORS.none)
+    g.line = Style.Disc(g, "BACKGROUND", -2, GEM, Style.C.edge)
+    g.line:SetPoint("CENTER", g, "CENTER", 0, 0)
+    g.fill = Style.Disc(g, "BACKGROUND", -1, FILL, LOOKS.none.fill)
     g.fill:SetPoint("CENTER", g, "CENTER", 0, 0)
-
-    g.label = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    g.label:SetPoint("CENTER", g, "CENTER", 0, 0)
+    g.symbol = Style.Strokes(g, "gem", SYMBOL, 1.6, LOOKS.none.symbol, "ARTWORK", 1, 0, -0.5)
 
     g:SetScript("OnEnter", function(self)
         if not self.status then return end
@@ -134,14 +137,11 @@ function SK.UpdateGem()
         SK.Print("your soulstone on " .. st.expiredOn .. " has run out")
     end
 
-    g.fill:SetColorTexture(unpack(COLORS[st.state]))
-    if st.state == "out" then
-        g.label:SetText(st.minutes .. "m")
-    elseif st.state == "bag" then
-        g.label:SetText(tostring(st.count))
-    else
-        g.label:SetText("")
-    end
+    local look = LOOKS[st.state]
+    g.look = st.state
+    g.border:SetColorTexture(look.ring[1], look.ring[2], look.ring[3], 1)
+    g.fill:SetColorTexture(look.fill[1], look.fill[2], look.fill[3], 1)
+    SK.Style.Recolor(g.symbol, look.symbol)
     SK.ApplyGem()
 end
 

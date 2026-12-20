@@ -317,9 +317,10 @@ end)
 test("the Delete button is hidden when its setting is off, even over the limit", function()
     T.StandardBags()
     SK.db.delete.button = false
-    SK.Refresh()
+    SK.SetLimit(4)
     check(not SK.orb.delete:IsShown(), "hidden")
-    eq(SK.orb.total:GetTextColor(), 1, "still red")
+    local r, g = SK.orb.total:GetTextColor()
+    check(r == 1 and g < 0.5, "still red")
 end)
 
 test("with ask before deleting, the first click only asks, and a second click deletes", function()
@@ -370,7 +371,7 @@ test("the warning can be switched off", function()
     SK.db.delete.warn = false
     SK.Refresh()
     local r, g = SK.orb.total:GetTextColor()
-    check(r == 1 and g == 1, "white")
+    check(r > 0.9 and g > 0.9, "white (the board's pale lilac white)")
 end)
 
 -- Chat lines

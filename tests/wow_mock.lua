@@ -202,6 +202,7 @@ function SendChatMessage(text, channel) Mock.sent[#Mock.sent + 1] = { text = tex
 GameTooltip = {}
 function GameTooltip:SetOwner() end
 function GameTooltip:AddLine() end
+function GameTooltip:AddDoubleLine() end
 function GameTooltip:Show() end
 function GameTooltip:Hide() end
 

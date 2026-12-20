@@ -1,5 +1,5 @@
--- The shard orb: total shards in the middle, soul bag and loose counts under it, and a Delete button
--- that appears when loose shards are over the limit. Settings decide whether the Delete button shows, whether
+-- The shard orb: total shards in the middle, the soulstone line under it, and a Delete button that appears only
+-- when loose shards are over the limit. The soul bag and loose counts are in the orb's tooltip. Settings decide whether the Delete button shows, whether
 -- a second click is needed, when the total turns amber, whether the orb is locked, and whether it fades.
 
 local ADDON, ns = ...
@@ -8,13 +8,15 @@ local Shards = SK.Shards
 
 local SIZE = 120
 -- The ring is 120 thin radial segments round the rim (close enough to a smooth arc): the lit ones, from the top and
--- clockwise, show how full the soul bags are.
-local SEGS, SEG_W, SEG_H, RING_R = 120, 3.6, 6, 55
-local STONE_H, BOX_H, FOOT_H = 30, 44, 28 -- under the disc: stone text, the counts box, the Delete button or "Within limit"
-local HEIGHT = SIZE + 8 + STONE_H + 6 + BOX_H + 8 + FOOT_H
+-- clockwise, show how full the soul bags are. As on the board it runs right out to the edge and is thin (a 25th of the
+-- orb), with a thin dark line inside it and then the purple core.
+local SEGS, SEG_W, SEG_H, RING_R = 120, 3.6, 5, 57.5
+local INNER, CORE = 110, 105 -- the dark line's and the core's diameters
+local STONE_H, FOOT_H = 30, 24 -- under the disc: the soulstone lines, then the Delete button (only when over the limit)
+local HEIGHT = SIZE + 6 + STONE_H + 6 + FOOT_H
 local RED = { 1, 0.25, 0.25 }
 local AMBER = { 1, 0.7, 0.2 }
-local WHITE = { 1, 1, 1 }
+local WHITE = SK.Style and SK.Style.C.orbText or { 0.95, 0.92, 1 }
 local FADED = 0.35
 local CONFIRM_SECS = 5  -- how long the "really delete" state waits for the second click
 
@@ -71,8 +73,20 @@ function SK.BuildOrb()
         self:StopMovingOrSizing()
         SK.SavePosition(self)
     end)
-    f:SetScript("OnEnter", function() SK.UpdateFade() end)
-    f:SetScript("OnLeave", recheckFade)
+    f:SetScript("OnEnter", function(self)
+        SK.UpdateFade()
+        -- on the side away from the group buttons, so it never hides them
+        local rowsLeft = SK.db.rows and SK.db.rows.open == "left"
+        GameTooltip:SetOwner(self, rowsLeft and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
+        for i, l in ipairs(SK.OrbTooltip()) do
+            if i == 1 then GameTooltip:AddLine(l[1]) else GameTooltip:AddDoubleLine(l[1], l[2], 0.77, 0.72, 0.65, l[3][1], l[3][2], l[3][3]) end
+        end
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        recheckFade()
+    end)
 
     local pos = SK.db.pos
     if pos then
@@ -81,11 +95,11 @@ function SK.BuildOrb()
         f:SetPoint("CENTER")
     end
 
-    -- The orb (UI/Style.lua), back to front: a dark rim, the ring of segments, a dark inner ring, the purple core and two
-    -- soft highlights that stand in for the board's gradient. Under it: the soulstone text, a box with the counts, and
-    -- the Delete button (or "Within limit").
+    -- The orb (UI/Style.lua), back to front: the ring of segments over an unlit disc, a thin dark line, and the purple
+    -- core, a soft radial gradient lit from the upper left as on the board. Under it: the soulstone lines and, only when
+    -- loose shards are over the limit, the Delete button. Nothing else: the counts are in the tooltip.
     local Style, C = SK.Style, SK.Style.C
-    f.rim = Style.Disc(f, "BACKGROUND", -4, SIZE, C.edge)
+    f.rim = Style.Disc(f, "BACKGROUND", -4, SIZE, C.ringOff)
     f.rim:SetPoint("TOP", f, "TOP", 0, 0)
     f.segs = {}
     for i = 1, SEGS do
@@ -97,70 +111,54 @@ function SK.BuildOrb()
         if t.SetRotation then t:SetRotation(a - math.rad(90)) end
         f.segs[i] = t
     end
-    f.disc = Style.Disc(f, "BACKGROUND", -2, 98, C.edge)
+    f.disc = Style.Disc(f, "BACKGROUND", -2, INNER, C.edge)
     f.disc:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
-    f.core = Style.Disc(f, "BACKGROUND", -1, 92, C.orbMid)
-    f.core:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
-    f.shine = Style.Disc(f, "BACKGROUND", 0, 58, C.orbLight, 0.5)
-    f.shine:SetPoint("CENTER", f.rim, "CENTER", -8, 8)
-    f.shine2 = Style.Disc(f, "BACKGROUND", 1, 28, C.orbLight, 0.45)
-    f.shine2:SetPoint("CENTER", f.rim, "CENTER", -14, 14)
+    f.glow = Style.Gradient(f, "BORDER", f.rim, CORE, C.orbLight, C.orbMid, C.orbDark, 14)
+    f.core = f.glow[1]
 
     f.total = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    if f.total.SetFont and STANDARD_TEXT_FONT then f.total:SetFont(STANDARD_TEXT_FONT, 40, "OUTLINE") end
-    f.total:SetPoint("CENTER", f.rim, "CENTER", 0, 8)
+    if f.total.SetFont and STANDARD_TEXT_FONT then f.total:SetFont(STANDARD_TEXT_FONT, 40, "") end
+    if f.total.SetShadowOffset then
+        f.total:SetShadowColor(0, 0, 0, 0.8)
+        f.total:SetShadowOffset(1, -2)
+    end
+    f.total:SetPoint("CENTER", f.rim, "CENTER", 0, 7)
 
     f.caption = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.caption:SetPoint("TOP", f.total, "BOTTOM", 0, -2)
+    f.caption:SetPoint("TOP", f.total, "BOTTOM", 0, -1)
     f.caption:SetText("SHARDS")
     f.caption:SetTextColor(C.orbSub[1], C.orbSub[2], C.orbSub[3], 1)
 
     -- The soulstone line under the disc: the title in the state's colour, and a quiet second line.
     f.stoneTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.stoneTitle:SetPoint("TOP", f, "TOP", 0, -(SIZE + 8))
+    f.stoneTitle:SetPoint("TOP", f, "TOP", 0, -(SIZE + 6))
     f.stoneSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.stoneSub:SetPoint("TOP", f.stoneTitle, "BOTTOM", 0, -1)
-    f.stoneSub:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
-
-    -- The counts box: "In soul bag N" and "Loose N / max M".
-    f.box = CreateFrame("Frame", nil, f)
-    f.box:SetSize(SIZE, BOX_H)
-    f.box:SetPoint("TOP", f, "TOP", 0, -(SIZE + 8 + STONE_H + 6))
-    f.box.bg = f.box:CreateTexture(nil, "BACKGROUND")
-    f.box.bg:SetAllPoints(f.box)
-    f.box.bg:SetColorTexture(0, 0, 0, 0.35)
-    local function line(text, y)
-        local l = f.box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        l:SetPoint("TOPLEFT", f.box, "TOPLEFT", 8, y)
-        l:SetText(text)
-        l:SetTextColor(C.muted[1], C.muted[2], C.muted[3], 1)
-        local v = f.box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        v:SetPoint("TOPRIGHT", f.box, "TOPRIGHT", -8, y)
-        return v
-    end
-    f.bagVal = line("In soul bag", -7)
-    f.looseVal = line("Loose", -24)
+    f.stoneSub:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
 
     f.delete = Style.Button(f, "ShardkeeperDelete", SIZE, FOOT_H, {
         border = C.redEdge, fill = C.redBg, text = C.redText, font = "GameFontNormal",
     })
-    f.delete:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
+    f.delete:SetPoint("TOP", f, "TOP", 0, -(SIZE + 6 + STONE_H + 6))
     f.delete:SetScript("OnClick", function() SK.DeleteClicked() end)
     f.delete:Hide()
-
-    f.within = CreateFrame("Frame", nil, f)
-    f.within:SetSize(SIZE, FOOT_H)
-    f.within:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
-    Style.Box(f.within, { 0.25, 0.36, 0.25 }, C.panelBg, 1, 0)
-    f.within.label = f.within:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.within.label:SetPoint("CENTER", f.within, "CENTER", 0, 0)
-    f.within.label:SetText("Within limit")
-    f.within.label:SetTextColor(0.65, 0.94, 0.69, 1)
 
     f:SetShown(SK.db.shown)
     SK.orb = f
     SK.UpdateFade()
     return f
+end
+
+-- The orb's tooltip: a title, then label, value and the value's colour. The counts the board showed under the orb.
+function SK.OrbTooltip()
+    local scan = SK.lastScan or Shards.Scan()
+    local over = scan.loose > SK.db.limit
+    local plain, good, bad = { 0.91, 0.89, 0.84 }, { 0.65, 0.94, 0.69 }, { 1, 0.54, 0.48 }
+    return {
+        { "Shardkeeper" },
+        { "In soul bag", tostring(scan.soul), plain },
+        { "Loose", ("%d / max %d"):format(scan.loose, SK.db.limit), over and bad or good },
+    }
 end
 
 function SK.SavePosition(f)
@@ -198,11 +196,8 @@ function SK.Refresh()
     if not orb then return scan, extra end
     local delete = SK.db.delete
 
+    SK.lastScan = scan
     orb.total:SetText(tostring(scan.total))
-    orb.bagVal:SetText(tostring(scan.soul))
-    orb.looseVal:SetText(("%d / max %d"):format(scan.loose, SK.db.limit))
-    local lc = extra > 0 and { 1, 0.54, 0.48 } or { 0.65, 0.94, 0.69 }
-    orb.looseVal:SetTextColor(lc[1], lc[2], lc[3], 1)
     SK.UpdateRing(orb, scan.soul, soulCapacity())
 
     -- Under the warning level the total is amber. Over the limit it is red, which wins.
@@ -233,7 +228,6 @@ function SK.Refresh()
     else
         orb.delete:Hide()
     end
-    orb.within:SetShown(extra == 0)
     orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not Shards.IsQueueing())
     if SK.UpdateGem then SK.UpdateGem() end
     SK.UpdateFade()
