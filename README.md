@@ -5,6 +5,13 @@
 <h1 align="center">Shardkeeper</h1>
 <p align="center">A lean warlock widget for World of Warcraft: Forever</p>
 
+<p align="center">
+  <img src="docs/screenshots/closed.png" height="220" alt="The shard orb in game, groups closed: 13 shards, the Healthstone gem and the three group buttons">
+  &nbsp;
+  <img src="docs/screenshots/open.png" height="220" alt="The shard orb in game with all three groups open: buffs, demons and utility spells in rows beside their buttons">
+</p>
+<p align="center"><sub>In game on WoW Forever: groups closed (left) and all open (right).</sub></p>
+
 Shardkeeper is one small, movable widget: a soul shard orb with your stones and spells around it. It replaces the big all-in-one warlock addons with just the parts you use every day.
 
 ## Features
