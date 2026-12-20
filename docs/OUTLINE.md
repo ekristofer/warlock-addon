@@ -23,7 +23,7 @@ Low-shard sound, Banish/Enslave timers, optional group-chat lines for soulstone/
 
 ## Technical notes
 - Same setup as Telegnome: Core/UI/Features folders, tests/ with mock client, TOC version, GitHub Action zip, two changelogs, CurseForge.
-- Spell buttons = SecureActionButtonTemplate; can't be created/moved/changed in combat, so queue layout changes until PLAYER_REGEN_ENABLED. Counts/timers update freely.
+- Spell buttons = SecureUnitButtonTemplate with numbered attributes (SecureActionButtonTemplate did not cast on WoW Forever; see CLAUDE.md); can't be created/moved/changed in combat, so queue layout changes until PLAYER_REGEN_ENABLED. Counts/timers update freely.
 - Spells listed by ID, shown only if known; refresh on SPELLS_CHANGED.
 - Soul bag detection via bag type (soul bag family flag) from the container API; shards = item 6265.
 - Delete: PickupContainerItem + DeleteCursorItem from a real click, out of combat, cursor empty. Test first: can one click delete several shards or only one?

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2
+
+Fixes
+- The spell buttons did nothing when clicked on WoW Forever, in 0.2.0 and 0.2.1. They are now built the way this game's other warlock addons build their cast buttons, with a unit button and numbered click settings, so that a click should cast the spell. This is a best guess that has not yet been tried in the game.
+- Right-click on a demon button casts Fel Domination, and the Healthstone button uses a stone or makes one, with the same new setup.
+
+Development
+- 7 new tests in `tests/test_cast.lua`; 65 tests in total.
+- `CLAUDE.md` client notes: spell buttons use `SecureUnitButtonTemplate` with numbered attributes, and a macro cast is the fallback.
+
 ## 0.2.1
 
 Fixes

@@ -2,7 +2,7 @@
 ## Title: Shardkeeper
 ## Notes: Warlock shard orb: soul shard counts, a limit for loose shards and a one-click delete of the extra.
 ## Author: Kristofer
-## Version: 0.2.1
+## Version: 0.2.2
 ## Category: Class
 ## SavedVariablesPerCharacter: ShardkeeperCharDB
 
