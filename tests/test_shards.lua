@@ -197,3 +197,33 @@ test("/sk shards lists each bag with its family and marks the shards", function(
     check(printedShards("(soul bag)"), "soul bag named")
     check(printedShards("item 9999 Soul Shard x12 [shard]"), "item and shard listed")
 end)
+
+-- The reagent bag (bag 5) holds the soul bag on WoW Forever: its shards count as bagged and are never deleted (0.5.2)
+
+test("shards in the reagent bag count as bagged, not loose", function()
+    Mock.SetBag(5, 0, 98, { { 6265, 12 } })
+    local scan = SK.Shards.Scan()
+    eq(scan.total, 12, "counted")
+    eq(scan.soul, 12, "bagged")
+    eq(scan.loose, 0, "not loose")
+end)
+
+test("shards in the reagent bag are never over the loose limit, so never deleted", function()
+    Mock.SetBag(5, 0, 98, { { 6265, 12 } })
+    SK.SetLimit(0)
+    eq(SK.Shards.Excess(SK.Shards.Scan(), SK.db.limit), 0, "no excess")
+end)
+
+test("a stone in the reagent bag is counted", function()
+    Mock.SetBag(5, 0, 98, { { 5512, 2 } })
+    eq(SK.Stones.Count("healthstone"), 2)
+end)
+
+test("/sk shards lists the reagent bag by name", function()
+    Mock.SetBag(5, 0, 98, { { 6265, 12 } })
+    Mock.prints = {}
+    SK.Slash("shards")
+    check(printedShards("bag 5: 98 slots"), "bag 5 listed")
+    check(printedShards("(reagent bag)"), "named as the reagent bag")
+    check(printedShards("item 6265"), "item listed")
+end)
