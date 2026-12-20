@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+Summon queue
+- When a group member types "123" or "summon" in party, raid or whispers, they join a queue pop-up under the orb. Each row shows the name in its class colour, the word typed, how long they have waited, a Summon button and an X.
+- Summon targets that person, casts Ritual of Summoning and says in party or raid "Summoning <name>, please click". Whispers from people outside the group are summoned without that chat line.
+- A person leaves the queue when they stand near you, or when you click X. Clear all empties the queue. The pop-up hides itself when the queue is empty, and shows up to six people at once.
+- A person who joins during combat appears at once, but their Summon button only works after combat, so a click can never summon the wrong person.
+
+Development
+- 20 new tests in `tests/test_queue.lua`; 112 tests in total.
+- Guesses, not yet checked in WoW Forever: the two keywords, the range (about 10 yards), the Ritual of Summoning spell ID, and the chat line.
+
 ## 0.3.2
 
 Stone gem

@@ -56,6 +56,16 @@ local function buildGem()
     if not ok then SK.Print("the soulstone gem failed to build: " .. tostring(err)) end
 end
 
+-- Builds the summon queue pop-up under the orb, again without letting a problem stop the orb.
+local function buildQueue()
+    if not SK.BuildQueue then
+        SK.Print("the summon queue is missing. Quit the game completely and start it again: /reload does not read new files.")
+        return
+    end
+    local ok, err = pcall(SK.BuildQueue)
+    if not ok then SK.Print("the summon queue failed to build: " .. tostring(err)) end
+end
+
 local events = CreateFrame("Frame")
 SK.frame = events
 events:RegisterEvent("ADDON_LOADED")
@@ -72,6 +82,7 @@ events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
         SK.BuildOrb()
         buildRows()
         buildGem()
+        buildQueue()
         SK.Refresh()
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- arg1 is the unit, arg3 the spell ID: only our own casts count
