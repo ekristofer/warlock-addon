@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.0
+
+Settings
+- A Settings window with everything you can change: the most loose shards to keep, the Delete button, asking before a delete, the warning level, the gem's stone, the spell rows (which ones show, their size and whether they open to the left or the right), locking the orb, fading it out of combat, the soulstone and summon chat lines, the summon queue with its keywords and the channels it listens to.
+- Open it with `/sk`, with the new minimap button, or by right-clicking the stone gem.
+- Changes apply at once. Moving the orb, and changing the rows' size or direction, wait until combat ends.
+- Saved settings fill in any missing value from the defaults, so an older saved file keeps what it has. A settings version number is saved with them.
+
+Orb
+- The orb can be locked: it then moves only while shift is held. Moving it is not done in combat.
+- With "fade out of combat" on, the orb is faint out of combat until the mouse is over it.
+- With "ask before deleting" on, the first click asks "Really delete N?" and a second click within five seconds deletes.
+- The total turns amber when it is under the warning level, and the chat says so once.
+- `/sk` now opens the settings. `/sk help` lists the other commands.
+
+Soulstone and summons
+- The chat says when your soulstone runs out, and can say in party or raid who you soulstoned.
+- The summon line in party or raid can be turned off.
+- The summon queue can be turned off, and listens to party, raid and whispers separately.
+
+Development
+- 39 new tests in `tests/test_settings.lua`; 151 tests in total. Two older tests changed to match: `/sk help` now lists the commands, and the gem keeps the default stone.
+- Guesses, not yet checked in WoW Forever: the minimap button's place and look, the two-click confirm, the warning chat line, the right-click on the gem (read after the secure click), and the rows' size and direction on the secure buttons.
+
 ## 0.4.0
 
 Summon queue

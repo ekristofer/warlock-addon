@@ -9,6 +9,9 @@ Mock = {
     frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0, timers = {}, now = 0,
     protectedWrites = 0, spells = {}, auras = {}, pet = nil, items = {},
     group = nil, raid = false, near = {},
+    sent = {},          -- chat lines sent with SendChatMessage: { text, channel }
+    shift = false,      -- IsShiftKeyDown()
+    mouseOver = nil,    -- the frame the mouse is over, for MouseIsOver()
 }
 
 NUM_BAG_SLOTS = 4
@@ -117,8 +120,18 @@ function Obj:IsMovable() return self.movable end
 function Obj:SetClampedToScreen() end
 function Obj:EnableMouse(on) self.mouse = (on ~= false) end
 function Obj:IsMouseEnabled() return self.mouse == true end
-function Obj:StartMoving() end
+function Obj:StartMoving() self.moving = true end
 function Obj:StopMovingOrSizing() end
+function Obj:SetChecked(v) self.checked = v and true or false end
+function Obj:GetChecked() return self.checked == true end
+function Obj:SetAlpha(a) self.alpha = a end
+function Obj:GetAlpha() return self.alpha or 1 end
+function Obj:SetScale(s) self.scale = s end
+function Obj:GetScale() return self.scale or 1 end
+function Obj:SetAutoFocus() end
+function Obj:SetMaxLetters() end
+function Obj:SetFocus() end
+function Obj:ClearFocus() end
 function Obj:SetEnabled(v) self.enabled = v and true or false end
 function Obj:Enable() self.enabled = true end
 function Obj:Disable() self.enabled = false end
@@ -137,10 +150,23 @@ end
 function CreateFrame(otype, name, parent, template)
     local f = newObject(otype or "Frame", name, parent)
     f.template = template
+    f.checkable = (otype == "CheckButton")
     return f
 end
 
 UIParent = newObject("Frame", "UIParent")
+Minimap = newObject("Frame", "Minimap")
+
+function IsShiftKeyDown() return Mock.shift == true end
+function MouseIsOver(f) return Mock.mouseOver ~= nil and Mock.mouseOver == f end
+function SendChatMessage(text, channel) Mock.sent[#Mock.sent + 1] = { text = text, channel = channel } end
+
+-- Tooltips do nothing here: the gem and the minimap button call them on hover.
+GameTooltip = {}
+function GameTooltip:SetOwner() end
+function GameTooltip:AddLine() end
+function GameTooltip:Show() end
+function GameTooltip:Hide() end
 
 ---------------------------------------------------------------------------
 -- Events and clicks
@@ -153,11 +179,17 @@ function Mock.Fire(event, ...)
     end
 end
 
--- A click on a button: does nothing when the button is disabled, as in the game.
-function Mock.Click(btn)
+-- A click on a button: does nothing when the button is disabled, as in the game. A check button flips
+-- first, as it does in the game. `which` is the mouse button ("LeftButton" by default); PostClick runs after
+-- OnClick, as it does for secure buttons.
+function Mock.Click(btn, which)
     if not btn:IsEnabled() then return end
+    which = which or "LeftButton"
+    if btn.checkable then btn.checked = not btn.checked end
     local fn = btn.scripts.OnClick
-    if fn then fn(btn, "LeftButton") end
+    if fn then fn(btn, which) end
+    local post = btn.scripts.PostClick
+    if post then post(btn, which) end
 end
 
 -- A drag that ends with the frame at the given point.
@@ -208,6 +240,8 @@ function Mock.Reset()
     Mock.items = {}    -- item ID -> count in the bags, for items the rows use
     Mock.group, Mock.raid, Mock.near = nil, false, {}  -- the summon queue: party or raid, and who is in range
     Mock.playerName = "Ada Lovelace"
+    Mock.sent = {}
+    Mock.shift, Mock.mouseOver = false, nil
     Mock.UseModernApi()
 end
 
