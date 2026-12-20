@@ -6,6 +6,7 @@
 local ADDON, ns = ...
 local SK = ns.SK
 local Spells = SK.Spells
+local Compat = SK.Compat
 local Rows = {}
 SK.Rows = Rows
 
@@ -20,24 +21,15 @@ local pending = false
 -- The first variant the character knows, whose game name matches the list. Nil when none does.
 function Rows.Resolve(variants)
     for _, v in ipairs(variants) do
-        if IsSpellKnown(v.id) and GetSpellInfo(v.id) == v.name then return v end
+        if Compat.IsSpellKnown(v.id) and Compat.SpellName(v.id) == v.name then return v end
     end
     return nil
-end
-
-local function hasBuff(name)
-    for i = 1, 40 do
-        local n = UnitBuff("player", i)
-        if not n then return false end
-        if n == name then return true end
-    end
-    return false
 end
 
 -- What a button does: { type, spell, item, type2, spell2 }, or nil when the button is not shown.
 function Rows.PlanFor(item)
     local plan
-    if item.healthstone and (GetItemCount(Spells.HEALTHSTONE.id) or 0) > 0 then
+    if item.healthstone and Compat.ItemCount(Spells.HEALTHSTONE.id) > 0 then
         plan = { type = "item", item = Spells.HEALTHSTONE.name }
     else
         local v = Rows.Resolve(item.variants)
@@ -112,15 +104,17 @@ end
 -- Redraws the text, the armour glow and the demon outline. Safe in combat.
 function Rows.Refresh()
     if not built then return end
-    local stones = GetItemCount(Spells.HEALTHSTONE.id) or 0
+    local stones = Compat.ItemCount(Spells.HEALTHSTONE.id)
+    local family = Compat.PetFamily()
     for _, b in ipairs(buttons) do
         if b.item.healthstone then
             b.count:SetText(stones > 0 and tostring(stones) or "")
         end
         local glow = false
         if b.plan and b:IsShown() then
-            if b.item.armor and not hasBuff(b.plan.spell) then glow = true end
-            if b.item.demon and UnitExists("pet") and UnitCreatureFamily("pet") == b.item.demon then glow = true end
+            -- nil means this client can't list buffs: no glow rather than a glow that is always on
+            if b.item.armor and Compat.HasBuff(b.plan.spell) == false then glow = true end
+            if b.item.demon and family == b.item.demon then glow = true end
         end
         b.edge:SetShown(glow)
     end
@@ -147,7 +141,7 @@ function Rows.Apply()
             b.plan, b.sig = plan, sig(plan)
             if plan and not folded then
                 local v = Rows.Resolve(b.item.variants) or b.item.variants[1]
-                b.icon:SetTexture(GetSpellTexture(v.id))
+                b.icon:SetTexture(Compat.SpellTexture(v.id))
                 setAttrs(b, plan)
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT", rf, "TOPLEFT", x, 0)
@@ -172,6 +166,34 @@ local function dirty()
         if sig(Rows.PlanFor(b.item)) ~= b.sig then return true end
     end
     return false
+end
+
+local function variantState(v)
+    if not Compat.IsSpellKnown(v.id) then return "not known" end
+    local name = Compat.SpellName(v.id)
+    if name ~= v.name then return "the game calls it " .. (name and ("'" .. name .. "'") or "nothing") end
+    return "ok"
+end
+
+-- Lines for /sk rows: which game functions are used, and for each button whether it shows and why not.
+function Rows.Report()
+    local lines = {}
+    for _, line in ipairs(Compat.Report()) do lines[#lines + 1] = line end
+    if not built then
+        lines[#lines + 1] = "the rows are not built"
+        return lines
+    end
+    for _, rf in ipairs(rowList) do
+        lines[#lines + 1] = rf.row.title .. (Rows.IsFolded(rf.key) and " (folded):" or ":")
+        for _, b in ipairs(rf.buttons) do
+            local parts = {}
+            for _, v in ipairs(b.item.variants) do
+                parts[#parts + 1] = v.name .. " [" .. v.id .. "] " .. variantState(v)
+            end
+            lines[#lines + 1] = "  " .. (b.plan and "shown" or "hidden") .. ": " .. table.concat(parts, "; ")
+        end
+    end
+    return lines
 end
 
 -- Builds the rows under the orb. Called at login, after the orb is built.

@@ -169,18 +169,57 @@ function Mock.Reset()
     Mock.auras = {}    -- names of the player's buffs, in order
     Mock.pet = nil     -- creature family of the active pet, or nil
     Mock.items = {}    -- item ID -> count in the bags, for items the rows use
+    Mock.UseModernApi()
 end
 
 ---------------------------------------------------------------------------
 -- Spells, auras, pet and item counts (the rows read these)
 ---------------------------------------------------------------------------
-function IsSpellKnown(id) return Mock.spells[id] ~= nil end
-function GetSpellInfo(id) return Mock.spells[id] end
-function GetSpellTexture(id) return "spell-" .. tostring(id) end
-function UnitBuff(unit, i) if unit == "player" then return Mock.auras[i] end end
 function UnitExists(unit) return unit == "pet" and Mock.pet ~= nil end
 function UnitCreatureFamily(unit) if unit == "pet" then return Mock.pet end end
-function GetItemCount(id) return Mock.items[id] or 0 end
+
+-- The game functions the addon reads through Shardkeeper's Compat layer come in shapes. WoW Forever has
+-- the namespaced one (C_Spell and friends) and lacks GetSpellInfo; an older client has the global one.
+-- Every test starts with the modern shape (Mock.Reset); a test can switch.
+local function clearApi()
+    IsSpellKnown, IsPlayerSpell, GetSpellInfo, GetSpellTexture, UnitBuff, GetItemCount = nil, nil, nil, nil, nil, nil
+    C_Spell, C_SpellBook, C_UnitAuras, C_Item = nil, nil, nil, nil
+end
+
+function Mock.UseModernApi()
+    clearApi()
+    C_Spell = {
+        GetSpellInfo = function(id)
+            local name = Mock.spells[id]
+            if name then return { name = name, spellID = id } end
+        end,
+        GetSpellTexture = function(id) return "spell-" .. tostring(id) end,
+    }
+    C_SpellBook = { IsSpellKnown = function(id) return Mock.spells[id] ~= nil end }
+    C_UnitAuras = {
+        GetAuraDataByIndex = function(unit, i)
+            local name = unit == "player" and Mock.auras[i]
+            if name then return { name = name } end
+        end,
+    }
+    C_Item = { GetItemCount = function(id) return Mock.items[id] or 0 end }
+end
+
+function Mock.UseOldApi()
+    clearApi()
+    IsSpellKnown = function(id) return Mock.spells[id] ~= nil end
+    GetSpellInfo = function(id) return Mock.spells[id] end
+    GetSpellTexture = function(id) return "spell-" .. tostring(id) end
+    UnitBuff = function(unit, i) if unit == "player" then return Mock.auras[i] end end
+    GetItemCount = function(id) return Mock.items[id] or 0 end
+end
+
+-- A client with none of the spell, buff or item functions.
+function Mock.UseBareApi()
+    clearApi()
+end
+
+Mock.UseModernApi()
 
 -- Timers run by Mock.Flush(seconds): every timer due within that time, in order.
 C_Timer = {

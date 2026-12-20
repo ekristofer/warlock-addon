@@ -7,6 +7,8 @@ Shardkeeper follows the same basic setup as Telegnome (ekristofer/telegnome-addo
 - Client: **WoW Forever**, Interface **16001** (confirmed by Kristofer, 2026-12-20). Telegnome's TOC uses the same number.
 - Earlier builds guessed 20505 (TBC Classic); that was wrong.
 - The tests run on Lua 5.4 while the game runs Lua 5.1, so a few game limits don't show up in tests.
+- Installing a build: delete the old `Shardkeeper` folder, copy the new one into `_forever_/Interface/AddOns/` and restart the game (or log out to the character screen). `/reload` does not read new or removed files, so it is only enough for edits inside existing files.
+- `GetSpellInfo` is nil on this client. Spell, buff and item lookups go through `Shardkeeper/Core/Compat.lua`. The full list of what we learned in game is in `CLAUDE.md` under "WoW Forever client notes".
 
 ## TOC
 
