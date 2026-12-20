@@ -143,6 +143,8 @@ function Obj:GetAlpha() return self.alpha or 1 end
 function Obj:SetTexCoord(...) self.texcoord = { ... } end
 function Obj:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
 function Obj:SetJustifyH() end
+function Obj:SetRotation(r) self.rotation = r end
+function Obj:SetWordWrap() end
 function Obj:SetHighlightTexture(path) self.highlight = newObject("Texture", nil, self) self.highlight.tex = path end
 function Obj:GetHighlightTexture() return self.highlight end
 function Obj:CreateMaskTexture() return newObject("Texture", nil, self) end

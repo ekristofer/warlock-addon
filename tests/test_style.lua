@@ -2,18 +2,18 @@
 
 local function lit(orb)
     local n = 0
-    for _, d in ipairs(orb.dots) do
-        if d.texture and d.texture[1] > 0.6 then n = n + 1 end
+    for _, t in ipairs(orb.segs) do
+        if t.texture and t.texture[1] > 0.6 then n = n + 1 end
     end
     return n
 end
 
-test("the orb ring fills with the soul bag: 5 of 6 slots lights 30 of 36 dots", function()
+test("the orb ring fills with the soul bag: 5 of 6 slots lights 100 of 120 segments", function()
     T.StandardBags()
     SK.Refresh()
-    eq(#SK.orb.dots, 36)
-    eq(SK.orb.lit, 30)
-    eq(lit(SK.orb), 30)
+    eq(#SK.orb.segs, 120)
+    eq(SK.orb.lit, 100)
+    eq(lit(SK.orb), 100)
 end)
 
 test("the ring is empty when there is no soul bag", function()
@@ -23,10 +23,29 @@ test("the ring is empty when there is no soul bag", function()
     eq(lit(SK.orb), 0)
 end)
 
+test("ring segments lie along the ring: the first at the top, turned to follow it", function()
+    local t = SK.orb.segs[1]
+    local _, _, _, x, y = t:GetPoint()
+    check(math.abs(x) < 1 and y > 50, "first segment at the top")
+    eq(t.rotation, 0)
+    check(SK.orb.segs[31].rotation ~= 0, "a quarter round it is turned")
+end)
+
 test("the orb's discs are cut round with a mask", function()
     check(SK.orb.core.masks and #SK.orb.core.masks == 1, "core is masked")
-    check(SK.orb.dots[1].masks and #SK.orb.dots[1].masks == 1, "dots are masked")
     check(SK.gem.fill.masks and #SK.gem.fill.masks == 1, "gem is round")
+end)
+
+test("under the orb: the soulstone lines, the counts box and the Within limit box", function()
+    T.StandardBags()
+    SK.SetLimit(10)
+    check(SK.orb.within:IsShown(), "within the limit")
+    check(not SK.orb.delete:IsShown(), "no Delete")
+    eq(SK.orb.looseVal:GetText(), "7 / max 10")
+    SK.SetLimit(4)
+    check(not SK.orb.within:IsShown(), "box gone when over")
+    check(SK.orb.delete:IsShown(), "Delete shown")
+    check(SK.orb.stoneTitle:GetText() ~= nil, "stone title set")
 end)
 
 test("a spell button shows a count badge only when it has a count", function()
@@ -71,7 +90,7 @@ test("the queue pop-up has its panel, and a row has a class-coloured dot", funct
     eq(row.summon.template, "SecureUnitButtonTemplate")
 end)
 
--- The groups: three round icons on the orb, closed at first, each opening its spells under the orb.
+-- The groups: three round buttons just outside the orb, closed at first, each opening a row of spells beside it.
 
 local function groupTest(name, fn)
     test(name, function()
@@ -88,37 +107,53 @@ local function closeAll()
     SK.Rows.Apply()
 end
 
-groupTest("the groups start closed: icons show, spell buttons do not", function()
+groupTest("the groups start closed: the buttons show, the spells do not", function()
     closeAll()
-    local buffs, demons = SK.Rows.rows[1], SK.Rows.rows[2]
-    check(buffs.cat:IsShown() and demons.cat:IsShown(), "group icons shown")
     for _, rf in ipairs(SK.Rows.rows) do
+        check(rf.cat:IsShown(), rf.key .. " group button shown")
         for _, b in ipairs(rf.buttons) do check(not b:IsShown(), "spell button hidden") end
     end
-    eq(ShardkeeperRows:GetHeight(), 0, "no height while closed")
 end)
 
-groupTest("clicking a group icon opens its spells under the orb, and again closes them", function()
+groupTest("clicking a group button opens its spells beside it, and again closes them", function()
     closeAll()
     local demons = SK.Rows.rows[2]
     Mock.Click(demons.cat)
     check(demons.buttons[1]:IsShown(), "Imp shown")
     eq(SK.db.folded.demons, false)
-    local p, rel, relPoint = ShardkeeperRows:GetPoint()
-    eq(rel, SK.orb, "under the orb")
-    eq(relPoint, "BOTTOMLEFT")
+    local p, rel, relPoint = demons:GetPoint()
+    eq(p, "LEFT")
+    eq(rel, demons.cat, "anchored to its own button")
+    eq(relPoint, "RIGHT")
     Mock.Click(demons.cat)
     check(not demons.buttons[1]:IsShown(), "closed again")
 end)
 
-groupTest("a group with no known spell has no icon", function()
+groupTest("the group buttons sit outside the orb's edge and never cover the count", function()
+    closeAll()
+    for _, rf in ipairs(SK.Rows.rows) do
+        local _, _, _, x, y = rf.cat:GetPoint()
+        -- the disc has radius 60 and the button with its ring about 18: no overlap needs a distance over 78
+        check(math.sqrt(x * x + y * y) >= 78, rf.key .. " is clear of the disc")
+    end
+end)
+
+groupTest("the group buttons are 36 apart, so open rows never touch", function()
+    closeAll()
+    local _, _, _, _, y1 = SK.Rows.rows[1].cat:GetPoint()
+    local _, _, _, _, y2 = SK.Rows.rows[2].cat:GetPoint()
+    local _, _, _, _, y3 = SK.Rows.rows[3].cat:GetPoint()
+    check(y1 - y2 >= 36 and y2 - y3 >= 36, "36 or more between rows")
+end)
+
+groupTest("a group with no known spell has no button", function()
     closeAll()
     Mock.spells[698] = nil
     Mock.Fire("SPELLS_CHANGED")
     check(not SK.Rows.rows[3].cat:IsShown(), "Utility has nothing to open")
 end)
 
-groupTest("an open group's ring is gold, a closed one bronze", function()
+groupTest("an open group's ring is brighter than a closed one's", function()
     closeAll()
     local g = SK.Rows.rows[2].cat
     local closed = g.ring.texture[1]
@@ -126,14 +161,10 @@ groupTest("an open group's ring is gold, a closed one bronze", function()
     check(g.ring.texture[1] > closed, "brighter when open")
 end)
 
-groupTest("the group icons sit on the right of the orb, or the left when mirrored", function()
-    closeAll()
-    local _, _, _, x = SK.Rows.rows[1].cat:GetPoint()
-    check(x > 0, "right side")
-    SK.db.rows.open = "left"
-    SK.Rows.Apply()
-    _, _, _, x = SK.Rows.rows[1].cat:GetPoint()
-    check(x < 0, "left side")
+groupTest("each group has a drawn symbol", function()
+    for _, rf in ipairs(SK.Rows.rows) do
+        check(rf.cat.glyph and #rf.cat.glyph >= 2, rf.key .. " symbol")
+    end
 end)
 
 groupTest("opening a group in combat waits until combat ends and touches no secure frame", function()
@@ -148,7 +179,7 @@ groupTest("opening a group in combat waits until combat ends and touches no secu
     check(demons.buttons[1]:IsShown(), "shown after combat")
 end)
 
-groupTest("the summon queue sits under the spell rows", function()
+groupTest("the summon queue sits under the orb", function()
     local _, rel = SK.Queue.frame:GetPoint()
-    eq(rel, ShardkeeperRows)
+    eq(rel, SK.orb)
 end)

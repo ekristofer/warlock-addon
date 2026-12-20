@@ -108,3 +108,36 @@ function Style.Button(parent, name, w, h, look)
     end
     return b
 end
+
+-- A clean symbol drawn from plain colour shapes (no art): "shield", "horns" or "gem", in colour c on the fill
+-- colour bg (the outline look is a smaller copy in the fill colour). Centred on the frame. Needs Texture:SetRotation;
+-- without it nothing is drawn and the caller keeps its plain disc. Returns the list of textures, or nil.
+function Style.Glyph(frame, kind, c, bg)
+    local probe = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+    if not probe.SetRotation then probe:Hide() return nil end
+    local list = {}
+    local function bar(w, h, x, y, deg, col, sub)
+        local t = (#list == 0) and probe or frame:CreateTexture(nil, "ARTWORK", nil, sub or 1)
+        t:SetSize(w, h)
+        t:SetPoint("CENTER", frame, "CENTER", x, y)
+        t:SetColorTexture(col[1], col[2], col[3], 1)
+        t:SetRotation(math.rad(deg or 0))
+        list[#list + 1] = t
+        return t
+    end
+    if kind == "shield" then
+        bar(13, 9, 0, 4, 0, c, 1)             -- outer: a block and a diamond for the point
+        bar(9.2, 9.2, 0, -1, 45, c, 1)
+        bar(9, 6, 0, 4.5, 0, bg, 2)           -- inner, in the fill colour
+        bar(6.3, 6.3, 0, -0.5, 45, bg, 2)
+    elseif kind == "horns" then
+        bar(2.6, 12, -5, 3, 28, c, 1)         -- two horns leaning out, and a stem
+        bar(2.6, 12, 5, 3, -28, c, 1)
+        bar(2.6, 8, 0, -4, 0, c, 1)
+        bar(8, 2.6, 0, -0.5, 0, c, 1)
+    else                                       -- gem
+        bar(11.5, 11.5, 0, 0, 45, c, 1)
+        bar(6.5, 6.5, 0, 0, 45, bg, 2)
+    end
+    return list
+end
