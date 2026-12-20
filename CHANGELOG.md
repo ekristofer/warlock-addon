@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+Stone gem
+- The gem on the orb's edge is now drawn: it sits on the disc's upper left corner, with a pale border so it shows even when empty, and above the orb and the rows, so the orb can no longer cover it. It takes the mouse, so hovering shows its tooltip and right-click prints its note.
+- The left click also sets the helper attribute the spell rows use, so it behaves like them on WoW Forever.
+- New `/sk gem status`: prints the stone, whether its create spell is known and the game's name for it, whether the gem is shown, and where it sits. Use it when the gem does not respond.
+
+Development
+- 3 new tests in `tests/test_gem.lua`; 91 tests in total. The test helper now clears the gem between tests.
+
 ## 0.3.0
 
 Stone gem

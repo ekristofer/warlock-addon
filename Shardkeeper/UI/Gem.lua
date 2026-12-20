@@ -8,7 +8,9 @@ local ADDON, ns = ...
 local SK = ns.SK
 
 local GEM = 22
-local OFFSET = 42 -- from the disc's centre, to the upper left, on the edge (about 45 degrees)
+local EDGE = 1                 -- width of the pale border, drawn around the coloured square
+local ORIGIN_X, ORIGIN_Y = 7, -7 -- the gem's top left corner, from the orb's top left corner: on the disc's upper left edge
+local BORDER = { 0.95, 0.85, 0.55 }
 local COLORS = {
     out  = { 0.2, 0.9, 0.3 },
     bag  = { 0.65, 0.35, 1 },
@@ -27,11 +29,20 @@ end
 function SK.BuildGem(orb)
     if SK.gem then return SK.gem end
 
-    -- A secure unit button, like the spell rows: the left click's spell is set by SK.ApplyGem.
+    -- A secure unit button, like the spell rows: the left click's spell is set by SK.ApplyGem. It sits
+    -- above the orb and the rows, so nothing drawn over it can take its clicks or its colour.
     local g = CreateFrame("Button", "ShardkeeperGem", orb, "SecureUnitButtonTemplate")
     g:SetSize(GEM, GEM)
-    g:SetPoint("CENTER", orb.disc, "CENTER", -OFFSET, OFFSET)
+    g:SetPoint("TOPLEFT", orb, "TOPLEFT", ORIGIN_X, ORIGIN_Y)
+    g:SetFrameStrata("HIGH")
+    g:SetFrameLevel(orb:GetFrameLevel() + 20)
+    g:EnableMouse(true)
     g:RegisterForClicks("AnyUp")
+
+    g.border = g:CreateTexture(nil, "BACKGROUND")
+    g.border:SetPoint("TOPLEFT", g, "TOPLEFT", -EDGE, EDGE)
+    g.border:SetPoint("BOTTOMRIGHT", g, "BOTTOMRIGHT", EDGE, -EDGE)
+    g.border:SetColorTexture(unpack(BORDER))
 
     g.fill = g:CreateTexture(nil, "ARTWORK")
     g.fill:SetAllPoints(g)
@@ -76,6 +87,7 @@ function SK.ApplyGem()
     g:SetAttribute("spell", spell)
     g:SetAttribute("type1", spell and "spell" or nil)
     g:SetAttribute("spell1", spell)
+    g:SetAttribute("helpbutton1", spell and "spell1" or nil)
 end
 
 -- Redraws the gem from the chosen stone and the bags. Called from SK.Refresh, after a cast, and on
@@ -113,4 +125,22 @@ end
 function SK.SetGemStone(key)
     SK.db.gemStone = key
     SK.UpdateGem()
+end
+
+-- Lines for `/sk gem status`: the chosen stone, whether its create spell works here, and where the gem is.
+function SK.GemReport()
+    local g = SK.gem
+    if not g then
+        return { "the gem is not built. Quit the game completely and start it again: /reload does not read new files." }
+    end
+    local stone = SK.Stones.Get(SK.Stones.Choice())
+    local c = stone.create
+    local _, _, _, x, y = g:GetPoint()
+    return {
+        "stone: " .. stone.title .. ". Create spell " .. c.id .. ": known " .. tostring(SK.Compat.IsSpellKnown(c.id))
+            .. ", game name " .. tostring(SK.Compat.SpellName(c.id)) .. ", left-click uses " .. tostring(g.spellName),
+        "gem shown " .. tostring(g:IsShown()) .. ", mouse " .. tostring(g:IsMouseEnabled()) .. ", size " .. g:GetWidth() .. "x" .. g:GetHeight(),
+        "gem at " .. tostring(x) .. ", " .. tostring(y) .. " from the orb's top left, level " .. g:GetFrameLevel()
+            .. " (orb " .. tostring(SK.orb and SK.orb:GetFrameLevel()) .. ")",
+    }
 end

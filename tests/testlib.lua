@@ -10,6 +10,7 @@ function T.Reset()
     Mock.Reset()
     ShardkeeperCharDB = nil
     SK.orb = nil
+    SK.gem = nil
     Mock.Fire("ADDON_LOADED", "Shardkeeper")
     Mock.Fire("PLAYER_LOGIN")
 end

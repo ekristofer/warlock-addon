@@ -104,3 +104,39 @@ test("the gem follows the stone when a spell is learned", function()
     Mock.Fire("SPELLS_CHANGED")
     eq(SK.gem:GetAttribute("spell1"), "Create Spellstone")
 end)
+
+test("the gem sits on the orb's upper left corner, above the orb and the rows", function()
+    local p, rel, rp, x, y = SK.gem:GetPoint()
+    eq(p, "TOPLEFT")
+    eq(rel, SK.orb)
+    eq(rp, "TOPLEFT")
+    eq(x, 7)
+    eq(y, -7)
+    check(SK.gem:GetFrameLevel() > SK.orb:GetFrameLevel(), "raised above the orb")
+    eq(SK.gem:GetFrameStrata(), "HIGH")
+    check(SK.gem:IsMouseEnabled(), "takes the mouse")
+end)
+
+test("left-click also sets the helpbutton like the spell rows", function()
+    Mock.spells[693] = "Create Soulstone"
+    SK.SetGemStone("soulstone")
+    eq(SK.gem:GetAttribute("helpbutton1"), "spell1")
+    SK.SetGemStone("firestone")
+    eq(SK.gem:GetAttribute("helpbutton1"), nil, "cleared when the stone cannot be created")
+end)
+
+test("/sk gem status prints the stone, the spell, whether the gem is shown and where it is", function()
+    Mock.spells[693] = "Create Soulstone"
+    SK.SetGemStone("soulstone")
+    local before = #Mock.prints
+    SK.Slash("gem status")
+    local text = table.concat(Mock.prints, "\n", before + 1, #Mock.prints)
+    check(text:find("stone: Soulstone", 1, true), "names the stone")
+    check(text:find("known true", 1, true), "says the spell is known")
+    check(text:find("Create Soulstone", 1, true), "gives the game's name")
+    check(text:find("gem shown true", 1, true), "says the gem is shown")
+    check(text:find("7, -7", 1, true), "gives the position")
+    for i = before + 1, #Mock.prints do
+        check(#Mock.prints[i] < 255, "each chat line stays under 255 characters")
+    end
+end)
