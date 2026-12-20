@@ -2,9 +2,10 @@
 -- Spellstone or Firestone; `/sk gem <type>` picks it). Drawn as on the Main board: a dark disc in the state's
 -- colour with a bright ring and the board's gem symbol. Green while our soulstone is on a target (soulstone only),
 -- purple while the chosen stone is in the bags, grey when there is none. The minutes and the count are in the line
--- under the orb, not on the gem. Left-click creates the chosen stone (a secure cast, so it is set out of combat).
--- Right-click opens the settings window. It is read in PostClick, which runs after the secure click, so the
--- secure left-click set-up stays as it is (no Lua OnClick on this button).
+-- under the orb, not on the gem. Left-click uses the chosen stone from the bags (a Soulstone on a friendly target,
+-- else on yourself); right-click creates one (the best rank you know). Both are secure attributes, so they are set
+-- out of combat. Only the numbered attributes (type1, type2) are set: the plain "type" would answer every mouse
+-- button, which made right-click cast too before 1.0.0-beta2. The settings open with a right-click on the orb.
 
 local ADDON, ns = ...
 local SK = ns.SK
@@ -85,34 +86,54 @@ function SK.BuildGem(orb)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(self.status.title)
         GameTooltip:AddLine(describe(self.status), 1, 1, 1)
+        if self.useItem then
+            GameTooltip:AddLine("Left-click: use one" .. (self.status.title == "Soulstone" and " (on your friendly target, else on you)" or ""), 0.7, 0.7, 0.7)
+        end
         if self.spellName then
-            GameTooltip:AddLine("Left-click: create one", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("Right-click: create one", 0.7, 0.7, 0.7)
         else
             GameTooltip:AddLine("This character cannot create one", 0.7, 0.7, 0.7)
         end
-        GameTooltip:AddLine("Right-click: settings", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     g:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    g:SetScript("PostClick", function(_, button)
-        if button == "RightButton" and SK.OpenSettings then SK.OpenSettings() end
-    end)
-
     SK.gem = g
     SK.UpdateGem()
     return g
 end
 
--- Sets what the left click casts: the chosen stone's create spell, when this character knows it. Secure
--- attributes cannot change in combat, so in combat this does nothing and the change is made when combat
--- ends (SK.Refresh runs then, and calls this again).
+-- Sets what the clicks do: left uses the chosen stone from the bags (by item ID), right casts its create spell when
+-- this character knows it. Secure attributes cannot change in combat, so in combat this does nothing and the change is
+-- made when combat ends (SK.Refresh runs then, and calls this again).
 function SK.ApplyGem()
     local g = SK.gem
     if not g or InCombatLockdown() then return end
-    local spell = SK.Stones.CreateName(SK.Stones.Get(SK.Stones.Choice()))
-    g.spellName = spell
-    -- The same attribute setup as the spell buttons (Rows.lua), so a click casts the same way.
-    SK.Rows.SetAttrs(g, spell and { type = "spell", spell = spell } or {})
+    local key = SK.Stones.Choice()
+    local spell = SK.Stones.CreateName(SK.Stones.Get(key))
+    local _, itemId = SK.Stones.Find(key)
+    g.spellName, g.useItem = spell, itemId
+    -- Nothing plain (type, spell, item): those would answer every mouse button.
+    g:SetAttribute("type", nil)
+    g:SetAttribute("spell", nil)
+    g:SetAttribute("item", nil)
+    g:SetAttribute("helpbutton1", nil)
+    if itemId and key == "soulstone" then
+        -- A macro, so the stone goes on a friendly living target and on yourself otherwise.
+        g:SetAttribute("type1", "macro")
+        g:SetAttribute("macrotext1", "/use [@target,help,nodead][@player] item:" .. itemId)
+        g:SetAttribute("item1", nil)
+    elseif itemId then
+        g:SetAttribute("type1", "item")
+        g:SetAttribute("item1", "item:" .. itemId)
+        g:SetAttribute("macrotext1", nil)
+    else
+        g:SetAttribute("type1", nil)
+        g:SetAttribute("item1", nil)
+        g:SetAttribute("macrotext1", nil)
+    end
+    g:SetAttribute("spell1", nil)
+    g:SetAttribute("type2", spell and "spell" or nil)
+    g:SetAttribute("spell2", spell)
 end
 
 -- Redraws the gem from the chosen stone and the bags. Called from SK.Refresh, after a cast, and on
@@ -165,7 +186,7 @@ function SK.GemReport()
     for _, v in ipairs(stone.create) do ranks[#ranks + 1] = v.id .. " " .. SK.Compat.SpellState(v) end
     return {
         "stone: " .. stone.title .. ". Create spell ranks: " .. table.concat(ranks, ", ")
-            .. ". Left-click uses " .. tostring(g.spellName),
+            .. ". Left-click uses item " .. tostring(g.useItem) .. ", right-click casts " .. tostring(g.spellName),
         "gem shown " .. tostring(g:IsShown()) .. ", mouse " .. tostring(g:IsMouseEnabled()) .. ", size " .. g:GetWidth() .. "x" .. g:GetHeight(),
         "gem at " .. tostring(x) .. ", " .. tostring(y) .. " from the orb's top left, level " .. g:GetFrameLevel()
             .. " (orb " .. tostring(SK.orb and SK.orb:GetFrameLevel()) .. ")",

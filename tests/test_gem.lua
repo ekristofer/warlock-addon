@@ -1,6 +1,5 @@
 -- The stone gem: it tracks one chosen stone (saved, changed with /sk gem), counts that stone in the bags, and
--- its left click creates it through a secure spell attribute, set out of combat. Right-click only says that
--- settings come in 0.5. The item and spell IDs are guesses (see Core/Stones.lua).
+-- its left click uses it and its right click creates it, through secure attributes set out of combat. The item and spell IDs are guesses (see Core/Stones.lua).
 
 local function lastPrint()
     return Mock.prints[#Mock.prints] or ""
@@ -59,72 +58,84 @@ test("the soulstone timer only shows green on the soulstone choice", function()
     eq(gemStatus().state, "out", "back on the soulstone, the timer is shown again")
 end)
 
-test("left-click creates the chosen stone when the character knows its spell", function()
+test("right-click creates the chosen stone when the character knows its spell", function()
     Mock.spells[6201] = "Create Healthstone"
     SK.SetGemStone("healthstone")
-    eq(SK.gem:GetAttribute("type1"), "spell")
-    eq(SK.gem:GetAttribute("spell1"), "Create Healthstone")
-    eq(SK.gem:GetAttribute("type"), "spell", "plain form too")
-    eq(SK.gem:GetAttribute("spell"), "Create Healthstone")
+    eq(SK.gem:GetAttribute("type2"), "spell")
+    eq(SK.gem:GetAttribute("spell2"), "Create Healthstone")
 end)
 
-test("a stone the character cannot create leaves the left click empty", function()
+test("no plain attributes, so the left click never casts the create spell (it did before 1.0.0-beta2)", function()
+    Mock.spells[693] = "Create Soulstone"
+    SK.SetGemStone("soulstone")
+    for _, k in ipairs({ "type", "spell", "item", "spell1", "helpbutton1" }) do
+        eq(SK.gem:GetAttribute(k), nil, k)
+    end
+end)
+
+test("left-click uses the chosen stone from the bags by its item ID", function()
+    Mock.spells[6201] = "Create Healthstone"
+    SK.SetGemStone("healthstone")
+    eq(SK.gem:GetAttribute("type1"), nil, "nothing to use with no stone")
+    Mock.SetBag(1, 0, 16, { { 9421, 1 } })
+    T.Bags()
+    eq(SK.gem:GetAttribute("type1"), "item")
+    eq(SK.gem:GetAttribute("item1"), "item:9421")
+    eq(SK.gem:GetAttribute("spell2"), "Create Healthstone", "right-click still creates one")
+end)
+
+test("a Soulstone goes on a friendly target, else on yourself", function()
+    SK.SetGemStone("soulstone")
+    Mock.SetBag(1, 0, 16, { { 16896, 1 } })
+    T.Bags()
+    eq(SK.gem:GetAttribute("type1"), "macro")
+    eq(SK.gem:GetAttribute("macrotext1"), "/use [@target,help,nodead][@player] item:16896")
+    eq(SK.gem:GetAttribute("item1"), nil)
+end)
+
+test("a stone the character cannot create leaves the right click empty", function()
     SK.SetGemStone("firestone")
-    eq(SK.gem:GetAttribute("type1"), nil)
-    eq(SK.gem:GetAttribute("spell1"), nil)
+    eq(SK.gem:GetAttribute("type2"), nil)
+    eq(SK.gem:GetAttribute("spell2"), nil)
 end)
 
 test("a create spell with a different name is not used", function()
     Mock.spells[6201] = "Something Else"
     SK.SetGemStone("healthstone")
-    eq(SK.gem:GetAttribute("spell1"), nil, "the game's name must match")
+    eq(SK.gem:GetAttribute("spell2"), nil, "the game's name must match")
 end)
 
 test("changing the stone in combat waits until combat ends", function()
     Mock.spells[693] = "Create Soulstone"
     Mock.spells[6201] = "Create Healthstone"
     SK.SetGemStone("soulstone")
-    eq(SK.gem:GetAttribute("spell1"), "Create Soulstone")
+    eq(SK.gem:GetAttribute("spell2"), "Create Soulstone")
     Mock.inCombat = true
     SK.SetGemStone("healthstone")
-    eq(SK.gem:GetAttribute("spell1"), "Create Soulstone", "not changed in combat")
+    eq(SK.gem:GetAttribute("spell2"), "Create Soulstone", "not changed in combat")
+    eq(Mock.protectedWrites, 0)
     Mock.inCombat = false
     Mock.Fire("PLAYER_REGEN_ENABLED")
-    eq(SK.gem:GetAttribute("spell1"), "Create Healthstone", "changed when combat ends")
+    eq(SK.gem:GetAttribute("spell2"), "Create Healthstone", "changed when combat ends")
 end)
 
-test("the gem has no Lua click handler, like the spell buttons, and no right-click action yet", function()
-    Mock.spells[693] = "Create Soulstone"
-    SK.SetGemStone("soulstone")
+test("the gem has no Lua click handlers, and right-click no longer opens the settings", function()
     eq(SK.gem.scripts.OnClick, nil, "a Lua OnClick on a secure button is what the rows do not have")
-    eq(SK.gem:GetAttribute("type2"), nil, "no secure right-click action")
+    eq(SK.gem.scripts.PostClick, nil)
+    Mock.Click(SK.gem, "RightButton")
+    check(not (SK.window and SK.window:IsShown()), "settings stay closed")
 end)
 
-test("the gem's left click uses the same attributes as the spell button for the same spell", function()
-    Mock.spells[693] = "Create Soulstone"
-    Mock.Fire("SPELLS_CHANGED")
-    SK.SetGemStone("soulstone")
-    local rowBtn
-    for _, rf in ipairs(SK.Rows.rows) do
-        for _, b in ipairs(rf.buttons) do
-            for _, v in ipairs(b.item.variants) do
-                if v.id == 693 then rowBtn = b end
-            end
-        end
-    end
-    check(rowBtn ~= nil, "the Create Soulstone row button exists")
-    eq(SK.gem.template, rowBtn.template, "same template")
-    for _, k in ipairs({ "type", "spell", "type1", "spell1", "helpbutton1", "type2", "spell2", "item1" }) do
-        eq(SK.gem:GetAttribute(k), rowBtn:GetAttribute(k), k)
-    end
+test("the gem is the same secure button as the spell rows", function()
+    eq(SK.gem.template, SK.Rows.TEMPLATE)
 end)
 
 test("the gem follows the stone when a spell is learned", function()
     SK.SetGemStone("spellstone")
-    eq(SK.gem:GetAttribute("spell1"), nil)
+    eq(SK.gem:GetAttribute("spell2"), nil)
     Mock.spells[2362] = "Create Spellstone"
     Mock.Fire("SPELLS_CHANGED")
-    eq(SK.gem:GetAttribute("spell1"), "Create Spellstone")
+    eq(SK.gem:GetAttribute("spell2"), "Create Spellstone")
 end)
 
 test("the gem sits on the orb's lower right edge, above the orb and the rows", function()
@@ -139,14 +150,6 @@ test("the gem sits on the orb's lower right edge, above the orb and the rows", f
     eq(SK.gem:GetFrameStrata(), SK.orb:GetFrameStrata(), "the orb's own strata, so other windows cover it")
     check(SK.Queue.frame:GetFrameStrata() ~= "HIGH", "the summon pop-up too")
     check(SK.gem:IsMouseEnabled(), "takes the mouse")
-end)
-
-test("left-click also sets the helpbutton like the spell rows", function()
-    Mock.spells[693] = "Create Soulstone"
-    SK.SetGemStone("soulstone")
-    eq(SK.gem:GetAttribute("helpbutton1"), "spell1")
-    SK.SetGemStone("firestone")
-    eq(SK.gem:GetAttribute("helpbutton1"), nil, "cleared when the stone cannot be created")
 end)
 
 test("/sk gem status prints the stone, the spell, whether the gem is shown and where it is", function()
@@ -182,5 +185,5 @@ test("the gem casts the best rank of the create spell this character knows", fun
     Mock.spells[20756] = "Create Soulstone (Greater)"
     Mock.Fire("SPELLS_CHANGED")
     SK.SetGemStone("soulstone")
-    eq(SK.gem:GetAttribute("spell1"), "Create Soulstone (Greater)")
+    eq(SK.gem:GetAttribute("spell2"), "Create Soulstone (Greater)")
 end)

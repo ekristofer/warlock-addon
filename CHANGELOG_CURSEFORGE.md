@@ -1,5 +1,14 @@
 # Shardkeeper
 
+## 1.0.0-beta2
+
+**New**
+- Stone gem: left-click uses the stone, right-click makes one.
+- Shard orb: left-click opens or closes all spell groups, right-click opens the settings.
+
+**Fixed**
+- Right-clicking the stone gem made a stone instead of doing something else.
+
 ## 1.0.0
 
 First release on CurseForge.

@@ -123,11 +123,39 @@ test("the minimap button is built at login and toggles the window", function()
     check(not SK.window:IsShown(), "closed")
 end)
 
-test("right-click on the gem opens the settings, left-click does not", function()
-    Mock.Click(SK.gem)
-    check(not (SK.window and SK.window:IsShown()), "left-click does not open")
-    Mock.Click(SK.gem, "RightButton")
-    check(SK.window:IsShown(), "right-click opens")
+test("right-click on the orb opens and closes the settings", function()
+    Mock.MouseClick(SK.orb, "RightButton")
+    check(SK.window and SK.window:IsShown(), "right-click opens")
+    Mock.MouseClick(SK.orb, "RightButton")
+    check(not SK.window:IsShown(), "and closes")
+    eq(Mock.protectedWrites, 0)
+end)
+
+test("left-click on the orb opens every spell group, and closes them all when any is open", function()
+    SK.db.folded = nil
+    SK.Rows.Apply()
+    Mock.MouseClick(SK.orb, "LeftButton")
+    for _, k in ipairs({ "buffs", "demons", "utility" }) do eq(SK.Rows.IsFolded(k), false, k .. " open") end
+    SK.Rows.ToggleFold("demons")
+    Mock.MouseClick(SK.orb, "LeftButton")
+    for _, k in ipairs({ "buffs", "demons", "utility" }) do eq(SK.Rows.IsFolded(k), true, k .. " closed") end
+    check(not (SK.window and SK.window:IsShown()), "left-click does not open the settings")
+end)
+
+test("left-click on the orb in combat waits for the end of combat, and a drag is not a click", function()
+    Mock.spells[698] = "Ritual of Summoning"
+    Mock.Fire("SPELLS_CHANGED")
+    SK.db.folded = nil
+    SK.Rows.Apply()
+    Mock.inCombat = true
+    Mock.MouseClick(SK.orb, "LeftButton")
+    eq(Mock.protectedWrites, 0, "nothing protected changes in combat")
+    Mock.inCombat = false
+    Mock.Fire("PLAYER_REGEN_ENABLED")
+    eq(SK.Rows.IsFolded("utility"), false, "opened when combat ends")
+    SK.db.lock = false
+    Mock.MouseDrag(SK.orb, "CENTER", UIParent, "CENTER", 40, 0)
+    eq(SK.Rows.IsFolded("utility"), false, "the drag did not close the groups")
 end)
 
 test("the Close button hides the window", function()

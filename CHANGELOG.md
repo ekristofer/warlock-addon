@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-beta2
+
+Clicks
+- The stone gem: left-click uses the stone from your bags (a Soulstone goes on your friendly target, or on you when you have none), and right-click makes one, at the best rank you know. Before, both clicks made one, because the gem also set the click action that answers every mouse button.
+- Right-click on the shard orb opens or closes the settings. The gem's right-click no longer does.
+- Left-click on the shard orb opens all the spell groups, or closes them all when any is open. In combat it waits until combat ends, like opening one group. Dragging the orb is not counted as a click.
+- The orb's tooltip lists its clicks.
+
+Development
+- 4 new tests, and the gem's click tests rewritten; 207 tests in total. The test client can now click and drag a plain frame with the mouse (`Mock.MouseClick`, `Mock.MouseDrag`).
+- Guess, not yet checked in WoW Forever: that `/use [@target,help,nodead][@player] item:<id>` puts a Soulstone on the target from a secure macro.
+
 ## 1.0.0
 
 The 1.0 polish pass: everything in the outline (`docs/OUTLINE.md`) and on the design boards (`design/project/`) is in. The look stays as chosen: group buttons just outside the orb, closed at first, and only the soulstone line and the red Delete under the orb.
