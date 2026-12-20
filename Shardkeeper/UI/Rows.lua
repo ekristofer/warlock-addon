@@ -217,18 +217,19 @@ end
 -- Lays out the group buttons and the open rows and sets the secure attributes. Deferred while in combat. Settings
 -- decide which groups show, the size (a scale of the spell rows) and the side: "right" puts the group buttons on the
 -- orb's right and the rows run out to the right, "left" mirrors both.
-function Rows.Apply()
-    if not built then return end
-    if InCombatLockdown() then
-        pending = true
-        Rows.Refresh()
-        return
-    end
-    pending = false
+--
+-- The row frames and spell buttons are protected (they hold secure buttons), and the game refuses to anchor a protected
+-- frame to a texture or to a plain frame such as a group button ("Cannot anchor protected frames to regions", 0.5.2
+-- redesign). So they are anchored only to `built`, which is anchored to the orb, with offsets worked out here: `built`
+-- has the orb's top left corner as its own, and its scale is the size setting, so an offset from the corner is
+-- divided by the scale. The group buttons are plain frames and may sit anywhere.
+local DISC = 60 -- the orb disc's radius; its centre is (DISC, -DISC) from the orb's top left corner
 
+local function layout()
     local rowsSettings = SK.db.rows
     local left = rowsSettings.open == "left"
-    built:SetScale(SK.Settings.Scale(rowsSettings.size))
+    local scale = SK.Settings.Scale(rowsSettings.size)
+    built:SetScale(scale)
     built:ClearAllPoints()
     built:SetPoint("TOPLEFT", SK.orb, "TOPLEFT", 0, 0)
 
@@ -237,10 +238,11 @@ function Rows.Apply()
         local folded = Rows.IsFolded(rf.key)
         local visible = rowsSettings.shown[rf.key] ~= false
         local placed, x = {}, 0
+        local hasSpell = false
         for _, b in ipairs(rf.buttons) do
-            local plan = Rows.PlanFor(b.item)
-            b.plan, b.sig = plan, sig(plan)
+            local plan = b.plan
             if plan then
+                hasSpell = true
                 local v = Rows.Resolve(b.item.variants) or b.item.variants[1]
                 -- Icon and attributes are ready even while the group is closed, so opening it later changes only
                 -- the layout.
@@ -260,13 +262,13 @@ function Rows.Apply()
 
         -- The group button: shown when the group is on in settings and has a spell to open.
         local g = rf.cat
-        local hasSpell = false
-        for _, b in ipairs(rf.buttons) do if b.plan then hasSpell = true end end
+        local cx, cy
         if visible and hasSpell then
             slot = slot + 1
             local spot = SPOTS[slot] or SPOTS[#SPOTS]
+            cx, cy = left and -spot[1] or spot[1], spot[2]
             g:ClearAllPoints()
-            g:SetPoint("CENTER", SK.orb.rim, "CENTER", left and -spot[1] or spot[1], spot[2])
+            g:SetPoint("CENTER", SK.orb, "TOPLEFT", DISC + cx, -DISC + cy)
             g:Show()
         else
             g:Hide()
@@ -278,11 +280,14 @@ function Rows.Apply()
             local rowWidth = x - GAP
             rf:ClearAllPoints()
             rf:SetSize(rowWidth, BTN)
-            -- Out beside the group button, on the side away from the orb.
+            -- Out beside the group button, on the side away from the orb: its edge is the button's centre, plus the
+            -- button's radius, ring and a gap.
+            local reach = CAT / 2 + CAT_RING + 8
+            local top = -DISC + cy + BTN / 2
             if left then
-                rf:SetPoint("RIGHT", g, "LEFT", -(CAT_RING + 8), 0)
+                rf:SetPoint("TOPRIGHT", built, "TOPLEFT", (DISC + cx - reach) / scale, top / scale)
             else
-                rf:SetPoint("LEFT", g, "RIGHT", CAT_RING + 8, 0)
+                rf:SetPoint("TOPLEFT", built, "TOPLEFT", (DISC + cx + reach) / scale, top / scale)
             end
             for _, e in ipairs(placed) do
                 e.b:ClearAllPoints()
@@ -294,6 +299,30 @@ function Rows.Apply()
         end
     end
     built:SetSize(1, 1)
+end
+
+function Rows.Apply()
+    if not built then return end
+    if InCombatLockdown() then
+        pending = true
+        Rows.Refresh()
+        return
+    end
+    pending = false
+
+    -- Every button's plan is set first, so that even if the layout below fails the update check (dirty) is quiet and
+    -- does not run the layout again on every bag or aura event.
+    for _, rf in ipairs(rowList) do
+        for _, b in ipairs(rf.buttons) do
+            local plan = Rows.PlanFor(b.item)
+            b.plan, b.sig = plan, sig(plan)
+        end
+    end
+    local ok, err = pcall(layout)
+    if not ok and err ~= Rows.lastError then
+        Rows.lastError = err
+        SK.Print("the spell rows could not be laid out: " .. tostring(err))
+    end
     Rows.Refresh()
 end
 

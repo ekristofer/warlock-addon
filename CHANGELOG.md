@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.3
+
+Fixes
+- The spell rows showed an error in game and never opened ("Cannot anchor protected frames to regions", repeated 100 times). The game does not let a frame that holds spell buttons be anchored to a texture or to another plain frame, and the new group buttons were exactly that. The rows and the stone gem are now anchored only to the orb frame and the rows frame, with their places worked out as offsets.
+- A failed layout is now caught and said once in chat, and no longer repeats on every bag or aura update.
+
+Development
+- The test client now raises the same error when a protected frame is anchored to a texture or a plain frame, so this cannot come back unseen. 8 new tests; 182 tests in total.
+
+
 ## 0.5.2
 
 Fixes

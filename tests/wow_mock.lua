@@ -98,10 +98,30 @@ function Obj:GetFrameLevel() return self.level or 0 end
 function Obj:SetFrameStrata(s) self.strata = s end
 function Obj:GetFrameStrata() return self.strata or "MEDIUM" end
 function Obj:SetHeight(h) self.h = h end
+-- A frame is protected when it uses a secure template or holds a protected frame below it (the game treats such a parent as
+-- protected too, which is why the orb cannot move in combat). The game refuses to anchor a protected frame to a texture
+-- or font string, or to a plain frame that is not above it: on WoW Forever that raised "Cannot anchor protected frames
+-- to regions" and Rows.Apply failed on every update (0.5.3). A protected frame is anchored only to its own ancestors,
+-- to UIParent or to other protected frames. The mock raises the same error.
+local function isProtected(o)
+    return (type(o.template) == "string" and o.template:find("Secure") ~= nil) or o.hasSecure == true
+end
+local function isAncestor(a, o)
+    local p = o.parent
+    while p do
+        if p == a then return true end
+        p = p.parent
+    end
+    return false
+end
 function Obj:SetPoint(...)
     guard(self)
     local args = { ... }
     if #args == 0 then return end
+    local rel = args[2]
+    if type(rel) == "table" and isProtected(self) and rel ~= UIParent and not isAncestor(rel, self) and not isProtected(rel) then
+        error("Action[SetPoint] failed because[Cannot anchor protected frames to regions]", 2)
+    end
     self.points[#self.points + 1] = args
 end
 function Obj:ClearAllPoints() guard(self) self.points = {} end
@@ -164,6 +184,10 @@ function CreateFrame(otype, name, parent, template)
     local f = newObject(otype or "Frame", name, parent)
     f.template = template
     f.checkable = (otype == "CheckButton")
+    if type(template) == "string" and template:find("Secure") then
+        local p = parent
+        while p do p.hasSecure = true p = p.parent end
+    end
     return f
 end
 
