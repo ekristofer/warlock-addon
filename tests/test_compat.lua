@@ -72,7 +72,7 @@ test("a client with none of the functions: nothing raises, the buttons stay hidd
     check(not button("demons", 688):IsShown(), "hidden")
     Mock.Fire("UNIT_AURA", "player")
     Mock.Fire("BAG_UPDATE", 0)
-    check(SK.Rows.rows[1].cat:IsShown(), "category buttons are still there")
+    check(not SK.Rows.rows[1].cat:IsShown(), "no group icon when there is nothing to open")
 end)
 
 test("no way to list buffs: the armour does not glow forever", function()
