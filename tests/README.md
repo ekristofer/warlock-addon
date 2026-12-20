@@ -33,6 +33,7 @@ Every test file runs in its own fresh Lua state, and the runner exits with 1 if 
 | `test_gem.lua` | The stone gem: choosing the stone with `/sk gem`, counting it in the bags, the left-click create spell (set out of combat), right-click |
 | `test_soulstone.lua` | The soulstone gem: green timer from our own cast, the target and minutes, 30-minute expiry, purple and grey from the bags, saved through a reload |
 | `test_queue.lua` | The summon queue: keywords in party, raid and whispers, the pop-up, the Summon macro and chat line, names with a space and a realm, X and range, combat |
+| `test_settings.lua` | The 0.5 settings: saved defaults filled in per key, the settings version, summon keywords and switches, the settings window and its controls, row size and direction deferred in combat, lock and fade, delete confirm and the warning, chat lines, minimap button, gem right-click |
 | `test_compat.lua` | The compatibility layer: modern, old and bare client shapes, `/sk rows`, and the orb surviving a missing or failing rows file |
 
 ## Writing a test

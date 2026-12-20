@@ -156,8 +156,8 @@ test("login when the rows fail to build: the orb still works and the chat shows 
     eq(SK.orb.total:GetText(), "12", "orb refreshed anyway")
 end)
 
-test("the help line lists /sk rows", function()
+test("/sk help lists /sk rows", function()
     Mock.prints = {}
-    SK.Slash("")
+    SK.Slash("help")
     check(printed("/sk rows"), "help mentions rows")
 end)

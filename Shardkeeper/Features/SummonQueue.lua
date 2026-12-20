@@ -13,7 +13,7 @@ local SK = ns.SK
 local Q = {}
 SK.Queue = Q
 
-Q.KEYWORDS = { "123", "summon" }  -- whole message, any case; settings come in 0.5
+-- The keywords come from the settings (Settings > Summon queue), whole message, any case.
 Q.RANGE = 3                       -- CheckInteractDistance index, about 10 yards
 Q.MAX_ROWS = 6
 Q.TICK = 15                       -- seconds between range checks and wait-time updates
@@ -38,10 +38,11 @@ function Q.ShortName(name)
     return base or (name or "")
 end
 
--- The keyword the message is, or nil. Whole message only, ignoring case and spaces around it.
+-- The keyword the message is, or nil. Whole message only, ignoring case, spaces around it and repeated spaces inside.
 function Q.Keyword(message)
-    local text = (message or ""):match("^%s*(.-)%s*$"):lower()
-    for _, k in ipairs(Q.KEYWORDS) do
+    local text = tostring(message or ""):gsub("%s+", " ")
+    text = text:match("^%s*(.-)%s*$"):lower()
+    for _, k in ipairs(SK.db.summon.keywords) do
         if text == k then return k end
     end
     return nil
@@ -88,7 +89,7 @@ end
 local function macroFor(e)
     if not e then return nil end
     local lines = { "/target " .. e.full, "/cast " .. RITUAL }
-    if unitFor(e.name) then
+    if unitFor(e.name) and SK.db.notify.summonGroup then
         local channel = (IsInRaid and IsInRaid()) and "/raid " or "/party "
         lines[#lines + 1] = channel .. "Summoning " .. e.name .. ", please click"
     end
@@ -199,7 +200,7 @@ function Q.Refresh()
     end
 
     frame:SetSize(ROW_W, HEADER + shownCount * (ROW_H + GAP))
-    frame:SetShown(#entries > 0)
+    frame:SetShown(#entries > 0 and SK.db.summon.enabled)
 end
 
 local function buildRow(i)
@@ -304,6 +305,13 @@ tick = function()
     if C_Timer and C_Timer.After then C_Timer.After(Q.TICK, tick) end
 end
 
+-- Which "listen" setting covers a chat event. Whispers, party and raid each have one.
+local LISTEN = {
+    CHAT_MSG_PARTY = "party", CHAT_MSG_PARTY_LEADER = "party",
+    CHAT_MSG_RAID = "raid", CHAT_MSG_RAID_LEADER = "raid",
+    CHAT_MSG_WHISPER = "whisper",
+}
+
 local events = CreateFrame("Frame")
 for _, ev in ipairs(Q.EVENTS) do events:RegisterEvent(ev) end
 events:SetScript("OnEvent", function(_, event, msg, sender)
@@ -314,6 +322,10 @@ events:SetScript("OnEvent", function(_, event, msg, sender)
         Q.Sweep()
         Q.Refresh()
     elseif msg then
+        -- With the queue off, or the channel not listened to, the message is ignored.
+        if not SK.db.summon.enabled then return end
+        local channel = LISTEN[event]
+        if channel and SK.db.summon.listen[channel] == false then return end
         local word = Q.Keyword(msg)
         if word then Q.Add(sender, word) end
     end

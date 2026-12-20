@@ -22,7 +22,7 @@ test("/sk gem with no stone lists the choices, with an unknown one it says so an
     check(lastPrint():find("healthstone, soulstone, spellstone, firestone", 1, true), "lists the stones")
     SK.Slash("gem bogus")
     check(lastPrint():find("usage", 1, true), "usage message")
-    eq(SK.db.gemStone, nil, "no change saved")
+    eq(SK.db.gemStone, "soulstone", "no change saved: the filled-in default stays")
     eq(SK.Stones.Choice(), "soulstone")
 end)
 

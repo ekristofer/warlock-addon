@@ -159,7 +159,9 @@ function Rows.Refresh()
     end
 end
 
--- Lays out the rows and sets the secure attributes. Deferred while in combat.
+-- Lays out the rows and sets the secure attributes. Deferred while in combat. Settings decide which rows show,
+-- the size (a scale of the whole block) and whether the rows open to the right or the left of the orb. Opening
+-- left mirrors the right-hand layout, so the category button sits on the orb's side.
 function Rows.Apply()
     if not built then return end
     if InCombatLockdown() then
@@ -169,31 +171,63 @@ function Rows.Apply()
     end
     pending = false
 
+    local rowsSettings = SK.db.rows
+    local left = rowsSettings.open == "left"
+    built:SetScale(SK.Settings.Scale(rowsSettings.size))
+    built:ClearAllPoints()
+    if left then
+        built:SetPoint("TOPRIGHT", SK.orb, "TOPLEFT", -6, -4)
+    else
+        built:SetPoint("TOPLEFT", SK.orb, "TOPRIGHT", 6, -4)
+    end
+
     local y, width = 0, CAT_W
     for _, rf in ipairs(rowList) do
         local folded = Rows.IsFolded(rf.key)
+        local visible = rowsSettings.shown[rf.key] ~= false
+        -- Lay the row out from the left first: a list of { button, x } and the row's width.
+        local placed = {}
         local x = CAT_W + GAP
-        rf:ClearAllPoints()
-        rf:SetPoint("TOPLEFT", built, "TOPLEFT", 0, -y)
         for _, b in ipairs(rf.buttons) do
             local plan = Rows.PlanFor(b.item)
             b.plan, b.sig = plan, sig(plan)
-            if plan and not folded then
+            if plan and not folded and visible then
                 local v = Rows.Resolve(b.item.variants) or b.item.variants[1]
                 b.icon:SetTexture(Compat.SpellTexture(v.id))
                 setAttrs(b, plan)
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", rf, "TOPLEFT", x, 0)
-                b:Show()
+                placed[#placed + 1] = { b = b, x = x }
                 x = x + BTN + GAP
             else
                 b:Hide()
             end
         end
-        local rowWidth = folded and CAT_W or (x - GAP)
-        rf:SetSize(rowWidth, BTN)
-        width = math.max(width, CAT_W + GAP + rowWidth)
-        y = y + BTN + GAP
+        if not visible then
+            rf:Hide()
+        else
+            local rowWidth = folded and CAT_W or (x - GAP)
+            -- Mirror for a row opening to the left: its right edge lines up with the block's right edge.
+            local function at(x0, w)
+                if left then return rowWidth - (x0 + w) end
+                return x0
+            end
+            rf:ClearAllPoints()
+            rf:SetSize(rowWidth, BTN)
+            if left then
+                rf:SetPoint("TOPRIGHT", built, "TOPRIGHT", 0, -y)
+            else
+                rf:SetPoint("TOPLEFT", built, "TOPLEFT", 0, -y)
+            end
+            rf.cat:ClearAllPoints()
+            rf.cat:SetPoint("TOPLEFT", rf, "TOPLEFT", at(0, CAT_W), 0)
+            for _, e in ipairs(placed) do
+                e.b:ClearAllPoints()
+                e.b:SetPoint("TOPLEFT", rf, "TOPLEFT", at(e.x, BTN), 0)
+                e.b:Show()
+            end
+            rf:Show()
+            width = math.max(width, CAT_W + GAP + rowWidth)
+            y = y + BTN + GAP
+        end
     end
     built:SetSize(width, math.max(0, y - GAP))
     Rows.Refresh()
@@ -242,6 +276,7 @@ function SK.BuildRows()
     if built and built:GetParent() == orb then return Rows.Apply() end
 
     built = CreateFrame("Frame", "ShardkeeperRows", orb)
+    Rows.built = built
     built:SetPoint("TOPLEFT", orb, "TOPRIGHT", 6, -4)
     rowList, buttons = {}, {}
     for _, row in ipairs(Spells.ROWS) do
