@@ -1,6 +1,16 @@
--- Counting soul shards, the loose-shard limit and deleting the extra. No frames: calls the logic directly.
+-- Counting soul shards, the loose-shard limit, and the one-at-a-time delete queue. No frames here.
 
 local S = SK.Shards
+
+-- Runs the queue to its end and returns what the orb would report.
+local function runQueue(limit)
+    local result = {}
+    S.StartQueue(function() return limit end, function() end, function(removed, reason)
+        result.removed, result.reason = removed, reason
+    end)
+    Mock.Flush(60)
+    return result
+end
 
 test("counts total, soul bag and loose shards", function()
     T.StandardBags()
@@ -32,70 +42,110 @@ test("the limit counts loose shards only", function()
     eq(S.Excess(scan, 0), 7, "limit 0: every loose shard is extra")
 end)
 
-test("the soul bag shards never count against the limit", function()
+test("soul bag shards never count against the limit", function()
     Mock.SetBag(1, S.SOUL_BAG_FLAG, 6, { { 6265, 30 } })
     local scan = S.Scan(C_Container)
     eq(scan.soul, 30)
     eq(S.Excess(scan, 0), 0, "nothing loose, nothing extra")
 end)
 
-test("delete removes exactly the excess, splitting the last stack", function()
+test("one delete takes one shard from a stack and confirms it by rescan", function()
     T.StandardBags()  -- loose: 7 in one stack
-    local deleted, why = S.DeleteExtra(C_Container, 4)
-    eq(why, nil, "no refusal")
-    eq(deleted, 3, "deleted")
-    eq(Mock.deleted, 3, "game saw the delete")
-    local scan = S.Scan(C_Container)
-    eq(scan.loose, 4, "back at the limit")
-    eq(scan.soul, 5, "soul bag untouched")
+    local ok, why = S.DeleteOne(C_Container)
+    eq(ok, true, "confirmed")
+    eq(why, nil)
+    eq(Mock.deleted, 1, "game saw one delete")
+    eq(S.Scan(C_Container).loose, 6, "one less loose")
+    eq(Mock.cursor, nil, "cursor empty")
 end)
 
-test("delete takes whole stacks when they fit, then a split", function()
-    Mock.SetBag(0, 0, 16, { { 6265, 3 }, { 6265, 3 }, { 6265, 3 } })  -- loose 9
-    local deleted = S.DeleteExtra(C_Container, 2)
-    eq(deleted, 7, "deleted")
-    eq(S.Scan(C_Container).loose, 2, "left at the limit")
-    eq(Mock.cursor, nil, "cursor empty afterwards")
+test("one delete from a non-stacking shard (one per slot)", function()
+    Mock.SetBag(0, 0, 16, { { 6265, 1 }, { 6265, 1 }, { 6265, 1 } })
+    local ok = S.DeleteOne(C_Container)
+    eq(ok, true)
+    eq(S.Scan(C_Container).loose, 2)
 end)
 
-test("delete leaves soul bag shards alone even when loose is over", function()
-    Mock.SetBag(0, 0, 16, { { 6265, 6 } })
-    Mock.SetBag(1, S.SOUL_BAG_FLAG, 6, { { 6265, 9 } })
-    local deleted = S.DeleteExtra(C_Container, 1)
-    eq(deleted, 5)
-    local scan = S.Scan(C_Container)
-    eq(scan.loose, 1)
-    eq(scan.soul, 9, "soul bag count unchanged")
+test("the queue removes every extra shard, one confirmed delete per step", function()
+    T.StandardBags()  -- loose 7
+    local steps = {}
+    local done = {}
+    S.StartQueue(function() return 4 end,
+        function(removed, left) steps[#steps + 1] = left end,
+        function(removed, reason) done.removed, done.reason = removed, reason end)
+    eq(Mock.deleted, 1, "first delete happens at once")
+    Mock.Flush(60)
+    eq(done.removed, 3, "three removed")
+    eq(done.reason, "done")
+    eq(S.Scan(C_Container).loose, 4, "back at the limit")
+    eq(S.Scan(C_Container).soul, 5, "soul bag untouched")
+    eq(steps[#steps], 0, "last step left none over")
+    eq(S.IsQueueing(), false, "queue finished")
 end)
 
-test("delete does nothing under the limit", function()
+test("the queue stops early when the game refuses the next delete, and reports only what went", function()
+    -- The game lets one pick-up through; every later one is refused without an error.
+    Mock.pickupLimit = 1
+    T.StandardBags()  -- loose 7, limit 0 => 7 extra
+    local result = runQueue(0)
+    eq(result.removed, 1, "only one really removed")
+    eq(result.reason, "pickup", "stopped, not claimed done")
+    eq(S.Scan(C_Container).loose, 6, "bags agree with the report")
+end)
+
+test("the queue stops when combat starts", function()
     T.StandardBags()
-    local deleted = S.DeleteExtra(C_Container, 20)
-    eq(deleted, 0)
+    local done = {}
+    S.StartQueue(function() return 4 end, function() Mock.inCombat = true end,
+        function(removed, reason) done.removed, done.reason = removed, reason end)
+    Mock.Flush(60)
+    eq(done.reason, "combat")
+    eq(done.removed, 1, "one delete before combat")
+    eq(S.Scan(C_Container).loose, 6)
+end)
+
+test("the queue stops when something is on the cursor", function()
+    T.StandardBags()
+    local done = {}
+    S.StartQueue(function() return 4 end, function() Mock.cursor = { itemID = 2589, count = 1 } end,
+        function(removed, reason) done.removed, done.reason = removed, reason end)
+    Mock.Flush(60)
+    eq(done.reason, "cursor")
+    eq(done.removed, 1)
+end)
+
+test("the queue reads the limit each step", function()
+    T.StandardBags()  -- loose 7
+    local limit = 5
+    local done = {}
+    S.StartQueue(function() return limit end,
+        function(removed) if removed == 1 then limit = 6 end end,
+        function(removed, reason) done.removed, done.reason = removed, reason end)
+    Mock.Flush(60)
+    eq(done.removed, 1, "limit raised after the first step stops the queue")
+    eq(done.reason, "done")
+end)
+
+test("a second queue cannot start while one runs", function()
+    T.StandardBags()
+    local first = S.StartQueue(function() return 4 end, function() end, function() end)
+    local second = S.StartQueue(function() return 4 end, function() end, function() end)
+    eq(first, true)
+    eq(second, false, "refused")
+    Mock.Flush(60)
+end)
+
+test("nothing happens under the limit", function()
+    T.StandardBags()
+    local result = runQueue(20)
+    eq(result.removed, 0)
+    eq(result.reason, "done")
     eq(Mock.deleted, 0)
 end)
 
-test("delete refuses in combat", function()
-    T.StandardBags()
-    Mock.inCombat = true
-    local deleted, why = S.DeleteExtra(C_Container, 4)
-    eq(deleted, 0)
-    eq(why, "combat")
-    eq(Mock.deleted, 0, "nothing deleted")
-end)
-
-test("delete refuses while something is on the cursor", function()
-    T.StandardBags()
-    Mock.cursor = { itemID = 2589, count = 1 }
-    local deleted, why = S.DeleteExtra(C_Container, 4)
-    eq(deleted, 0)
-    eq(why, "cursor")
-    eq(Mock.cursor.itemID, 2589, "the item on the cursor is kept")
-end)
-
-test("delete never touches other items", function()
+test("a queue never touches other items", function()
     Mock.SetBag(0, 0, 16, { { 2589, 10 }, { 6265, 6 } })
-    S.DeleteExtra(C_Container, 0)
+    runQueue(0)
     local info = C_Container.GetContainerItemInfo(0, 1)
     eq(info.itemID, 2589, "linen still there")
     eq(info.stackCount, 10, "linen count unchanged")

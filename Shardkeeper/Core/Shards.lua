@@ -1,4 +1,4 @@
--- Soul shard counting, the loose-shard limit and deleting the extra. No frames here: the orb
+-- Soul shard counting, the loose-shard limit and deleting the extra one at a time. No frames here: the orb
 -- calls these, and the tests call them with a stand-in for C_Container.
 
 local ADDON, ns = ...
@@ -53,31 +53,69 @@ function Shards.Excess(scan, limit)
     return math.max(0, scan.loose - (limit or 0))
 end
 
--- Deletes loose shards until the loose count is back at the limit. Soul bag shards are never touched.
--- Returns the number deleted, and a reason when nothing was done: "combat" or "cursor".
-function Shards.DeleteExtra(api, limit)
+-- Deletes ONE loose shard: the first loose stack, one item off it. The game may refuse some deletes,
+-- so the result is checked by a rescan of the bags. Returns true only when one less loose shard is
+-- there afterwards; otherwise false and a reason: "combat", "cursor", "none", "pickup" or "unconfirmed".
+function Shards.DeleteOne(api)
     api = api or C_Container
-    if InCombatLockdown() then return 0, "combat" end
-    if GetCursorInfo() then return 0, "cursor" end
+    if InCombatLockdown() then return false, "combat" end
+    if GetCursorInfo() then return false, "cursor" end
 
-    local scan = Shards.Scan(api)
-    local remaining = Shards.Excess(scan, limit)
-    local deleted = 0
-    for _, s in ipairs(scan.slots) do
-        if remaining <= 0 then break end
-        if not s.soul then
-            local n = math.min(s.count, remaining)
-            if n == s.count then
-                api.PickupContainerItem(s.bag, s.slot)
-            else
-                api.SplitContainerItem(s.bag, s.slot, n)
-            end
-            if not GetCursorInfo() then break end -- the pick-up did not happen; stop here
-            DeleteCursorItem()
-            ClearCursor()
-            remaining = remaining - n
-            deleted = deleted + n
-        end
+    local before = Shards.Scan(api)
+    local target
+    for _, s in ipairs(before.slots) do
+        if not s.soul then target = s break end
     end
-    return deleted
+    if not target then return false, "none" end
+
+    if target.count == 1 then
+        api.PickupContainerItem(target.bag, target.slot)
+    else
+        api.SplitContainerItem(target.bag, target.slot, 1)
+    end
+    if not GetCursorInfo() then return false, "pickup" end
+    DeleteCursorItem()
+    ClearCursor()
+
+    if Shards.Scan(api).loose == before.loose - 1 then return true end
+    return false, "unconfirmed"
+end
+
+-- The queue: removes the loose shards over the limit, one confirmed delete per step, with a short
+-- pause between steps. It stops early when the game does not confirm a delete, when combat starts,
+-- or when something is on the cursor. The limit is read again on every step.
+Shards.STEP_DELAY = 0.25
+local queue = nil
+
+function Shards.IsQueueing()
+    return queue ~= nil
+end
+
+-- onStep(removed, left) runs after each confirmed delete; onDone(removed, reason) runs once at the end,
+-- with reason "done" when nothing is left over the limit. Returns false if a queue is already running.
+function Shards.StartQueue(getLimit, onStep, onDone)
+    if queue then return false end
+    queue = { removed = 0, getLimit = getLimit, onStep = onStep, onDone = onDone }
+    Shards.Step()
+    return true
+end
+
+function Shards.Step()
+    local q = queue
+    if not q then return end
+    local limit = q.getLimit()
+    if Shards.Excess(Shards.Scan(), limit) <= 0 then return Shards.Finish("done") end
+
+    local ok, why = Shards.DeleteOne()
+    if not ok then return Shards.Finish(why) end
+
+    q.removed = q.removed + 1
+    q.onStep(q.removed, Shards.Excess(Shards.Scan(), limit))
+    C_Timer.After(Shards.STEP_DELAY, Shards.Step)
+end
+
+function Shards.Finish(reason)
+    local q = queue
+    queue = nil
+    if q then q.onDone(q.removed, reason) end
 end
