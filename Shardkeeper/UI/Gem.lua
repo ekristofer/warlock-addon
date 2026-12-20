@@ -42,12 +42,13 @@ function SK.SetStoneText(st, stone)
         sub = "on " .. ((st.target == me or st.target == "yourself") and "yourself" or st.target)
         c = { 0.65, 0.94, 0.69 }
     elseif st.state == "bag" then
-        title = stone.title .. " \194\183 " .. st.count
+        -- No count: a character carries only one of each stone (Kristofer, 1.0.0-beta6).
+        title = stone.title .. " \194\183 ready"
         sub = "in your bags"
         c = { 0.85, 0.7, 1 }
     else
-        title = stone.title .. " \194\183 none"
-        sub = "left-click the gem to create one"
+        title = stone.title .. " \194\183 not made"
+        sub = "right-click the gem to make one"
         c = { 0.6, 0.6, 0.6 }
     end
     orb.stoneTitle:SetText(title)

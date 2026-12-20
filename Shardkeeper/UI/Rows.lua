@@ -27,7 +27,9 @@ local function catSpots()
 end
 local SPOTS = catSpots()
 Rows.SPOTS = SPOTS
-local GOLD = { 1, 0.82, 0.2 }
+local GOLD = { 1, 0.82, 0.2 }     -- the glow round a demon that is out
+local AMBER = { 1, 0.45, 0.15 }   -- the pulsing glow round a missing armour: cast it (Kristofer, 1.0.0-beta6: one
+                                  -- gold glow meant both "missing" and "out")
 
 local built        -- the container, a child of the orb
 local rowList = {} -- row frames in order: { key, row, cat, buttons }
@@ -127,6 +129,17 @@ local function makeButton(parent, name, item)
     b.edge = Style.Disc(b, "BACKGROUND", -3, BTN + 16, GOLD, 1, "glow")
     b.edge:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.edge:Hide()
+    -- A slow pulse, played only while the glow means "missing" (drawing only: safe in combat).
+    if b.edge.CreateAnimationGroup then
+        local pulse = b.edge:CreateAnimationGroup()
+        pulse:SetLooping("BOUNCE")
+        local fade = pulse:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0.35)
+        fade:SetDuration(0.9)
+        fade:SetSmoothing("IN_OUT")
+        b.pulse = pulse
+    end
     b.ring = Style.Disc(b, "BACKGROUND", -2, BTN + 2, C.bronze)
     b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.dark = Style.Disc(b, "BACKGROUND", -1, BTN, C.ink)
@@ -267,19 +280,30 @@ function Rows.Refresh()
         if b.icon.SetVertexColor then
             if dim then b.icon:SetVertexColor(0.4, 0.4, 0.4, 1) else b.icon:SetVertexColor(1, 1, 1, 1) end
         end
-        local glow = false
+        local glow = false -- false, "missing" (amber, pulsing) or "out" (gold)
         local keep = false -- the game hid the answer (in combat): keep the glow as it was
         if b.plan and b:IsShown() then
             -- nil means this client can't list buffs: no glow rather than a glow that is always on
             if b.item.armor then
                 local has, why = Compat.HasBuff(Compat.BaseName(b.plan.spell))
-                if why == "secret" then keep = true elseif has == false then glow = true end
+                if why == "secret" then keep = true elseif has == false then glow = "missing" end
             end
             if b.item.demon then
-                if familyWhy == "secret" then keep = true elseif family == b.item.demon then glow = true end
+                if familyWhy == "secret" then keep = true elseif family == b.item.demon then glow = "out" end
             end
         end
-        if not keep then b.edge:SetShown(glow) end
+        if not keep then
+            b.glow = glow
+            b.edge:SetShown(glow ~= false)
+            if glow then SK.Style.Paint(b.edge, glow == "missing" and AMBER or GOLD) end
+            if b.pulse then
+                if glow == "missing" then
+                    if not b.pulse:IsPlaying() then b.pulse:Play() end
+                else
+                    b.pulse:Stop()
+                end
+            end
+        end
     end
 end
 

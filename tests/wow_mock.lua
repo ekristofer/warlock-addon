@@ -193,6 +193,17 @@ end
 function Obj:SetBlendMode(m) self.blend = m end
 function Obj:SetClipsChildren(v) self.clips = v end
 function Obj:GetHighlightTexture() return self.highlight end
+-- Animations (the armour glow's pulse): the mock only keeps whether the group plays.
+local Anim = {}
+Anim.__index = Anim
+for _, m in ipairs({ "SetLooping", "SetFromAlpha", "SetToAlpha", "SetDuration", "SetSmoothing" }) do
+    Anim[m] = function() end
+end
+function Anim:CreateAnimation() return setmetatable({}, Anim) end
+function Anim:Play() self.playing = true end
+function Anim:Stop() self.playing = false end
+function Anim:IsPlaying() return self.playing == true end
+function Obj:CreateAnimationGroup() return setmetatable({ playing = false }, Anim) end
 function Obj:CreateMaskTexture() return newObject("Texture", nil, self) end
 function Obj:AddMaskTexture(m) self.masks = self.masks or {} self.masks[#self.masks + 1] = m end
 function Obj:CreateTexture(name, layer)

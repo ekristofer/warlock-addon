@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta7
+
+Look
+- A missing armour now glows amber and pulses slowly, so it reads as "cast me". The steady gold glow now only marks the demon you have out. Before, both used the same gold glow.
+- The line under the orb no longer shows a count, because you carry only one of each stone. It now reads "Healthstone · ready / in your bags", or "Healthstone · not made / right-click the gem to make one". The old hint said left-click, which has used the stone since beta2.
+
+Development
+- 1 new test and the gem text test updated; 233 tests in total. The test client can now play animations.
+
 ## 1.0.0-beta6
 
 Combat

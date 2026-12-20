@@ -301,3 +301,21 @@ test("the group buttons are evenly spaced around the orb", function()
     end
     check(s[1][2] - s[2][2] >= 36 and s[2][2] - s[3][2] >= 36, "open rows do not touch")
 end)
+
+test("a missing armour pulses amber; a demon that is out glows steady gold", function()
+    known({ [28176] = "Fel Armor", [688] = "Summon Imp" })
+    Mock.pet = "Imp"
+    Mock.Fire("UNIT_PET", "player")
+    local armour, imp = button("buffs", 28176), button("demons", 688)
+    check(armour.edge:IsShown() and imp.edge:IsShown(), "both glow")
+    eq(armour.glow, "missing")
+    eq(imp.glow, "out")
+    local a, g = armour.edge.colour, imp.edge.colour
+    check(a[2] < 0.6 and g[2] > 0.7, "amber for missing, gold for out")
+    check(armour.pulse:IsPlaying(), "missing armour pulses")
+    check(not imp.pulse:IsPlaying(), "the demon's glow is steady")
+    Mock.auras = { "Fel Armor" }
+    Mock.Fire("UNIT_AURA", "player")
+    check(not armour.edge:IsShown(), "no glow with armour up")
+    check(not armour.pulse:IsPlaying(), "and no pulse")
+end)
