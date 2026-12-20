@@ -9,6 +9,8 @@
 # Core: settings, events, slash command
 Core\Core.lua
 Core\Shards.lua
+Core\Spells.lua
 
-# The orb widget
+# The orb widget and the spell rows
 UI\Orb.lua
+UI\Rows.lua

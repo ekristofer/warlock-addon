@@ -5,7 +5,10 @@
 -- The game runs Lua 5.1 (global unpack); the tests run Lua 5.4 (table.unpack).
 unpack = unpack or table.unpack
 
-Mock = { frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0, timers = {}, now = 0 }
+Mock = {
+    frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0, timers = {}, now = 0,
+    protectedWrites = 0, spells = {}, auras = {}, pet = nil, items = {},
+}
 
 NUM_BAG_SLOTS = 4
 SlashCmdList = {}
@@ -29,9 +32,22 @@ local function newObject(otype, name, parent)
     return o
 end
 
-function Obj:Show() self.shown = true end
-function Obj:Hide() self.shown = false end
-function Obj:SetShown(v) self.shown = v and true or false end
+-- Secure frames (SecureActionButtonTemplate) may not be changed in combat: the game blocks those calls, so
+-- the mock counts them in Mock.protectedWrites and the tests check that none happened.
+local function guard(self)
+    if Mock.inCombat and type(self.template) == "string" and self.template:find("Secure") then
+        Mock.protectedWrites = Mock.protectedWrites + 1
+    end
+end
+
+function Obj:Show() guard(self) self.shown = true end
+function Obj:Hide() guard(self) self.shown = false end
+function Obj:SetShown(v) guard(self) self.shown = v and true or false end
+function Obj:GetParent() return self.parent end
+function Obj:SetAttribute(k, v) guard(self) self.attrs = self.attrs or {} self.attrs[k] = v end
+function Obj:GetAttribute(k) return self.attrs and self.attrs[k] end
+function Obj:RegisterForClicks() end
+function Obj:SetTexture(t) self.tex = t end
 function Obj:IsShown() return self.shown end
 function Obj:IsVisible() return self.shown end
 function Obj:SetText(t) self.text = t end
@@ -44,11 +60,12 @@ function Obj:GetSize() return self.w, self.h end
 function Obj:SetWidth(w) self.w = w end
 function Obj:SetHeight(h) self.h = h end
 function Obj:SetPoint(...)
+    guard(self)
     local args = { ... }
     if #args == 0 then return end
     self.points[#self.points + 1] = args
 end
-function Obj:ClearAllPoints() self.points = {} end
+function Obj:ClearAllPoints() guard(self) self.points = {} end
 function Obj:SetAllPoints() end
 function Obj:GetPoint(i)
     local p = self.points[i or 1]
@@ -147,7 +164,23 @@ function Mock.Reset()
     Mock.cursor = nil
     Mock.inCombat = false
     Mock.deleted = 0
+    Mock.protectedWrites = 0
+    Mock.spells = {}   -- spell ID -> the name the game gives it, for spells the character knows
+    Mock.auras = {}    -- names of the player's buffs, in order
+    Mock.pet = nil     -- creature family of the active pet, or nil
+    Mock.items = {}    -- item ID -> count in the bags, for items the rows use
 end
+
+---------------------------------------------------------------------------
+-- Spells, auras, pet and item counts (the rows read these)
+---------------------------------------------------------------------------
+function IsSpellKnown(id) return Mock.spells[id] ~= nil end
+function GetSpellInfo(id) return Mock.spells[id] end
+function GetSpellTexture(id) return "spell-" .. tostring(id) end
+function UnitBuff(unit, i) if unit == "player" then return Mock.auras[i] end end
+function UnitExists(unit) return unit == "pet" and Mock.pet ~= nil end
+function UnitCreatureFamily(unit) if unit == "pet" then return Mock.pet end end
+function GetItemCount(id) return Mock.items[id] or 0 end
 
 -- Timers run by Mock.Flush(seconds): every timer due within that time, in order.
 C_Timer = {
