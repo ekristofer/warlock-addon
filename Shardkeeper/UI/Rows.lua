@@ -186,6 +186,20 @@ function Rows.ToggleFold(key)
     Rows.Apply()
 end
 
+-- Opens every group, or closes them all when any is open (left-click on the orb). Kept per character; the buttons
+-- move when combat ends, as with one group.
+function Rows.ToggleAll()
+    if not SK.db then return end
+    local anyOpen = false
+    for _, row in ipairs(Spells.ROWS) do
+        if not Rows.IsFolded(row.key) then anyOpen = true end
+    end
+    SK.db.folded = SK.db.folded or {}
+    for _, row in ipairs(Spells.ROWS) do SK.db.folded[row.key] = anyOpen end
+    Rows.Apply()
+    return not anyOpen
+end
+
 -- Redraws the text, the armour glow and the demon outline. Safe in combat.
 function Rows.Refresh()
     if not built then return end

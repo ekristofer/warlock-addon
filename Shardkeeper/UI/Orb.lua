@@ -61,6 +61,7 @@ function SK.BuildOrb()
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self)
+        self.dragged = true
         -- Moving is not done in combat (the rows and the gem sit on the orb). A locked orb moves only with shift.
         if InCombatLockdown() then
             SK.Print("the orb can't be moved in combat")
@@ -84,11 +85,25 @@ function SK.BuildOrb()
         for i, l in ipairs(SK.OrbTooltip()) do
             if i == 1 then GameTooltip:AddLine(l[1]) else GameTooltip:AddDoubleLine(l[1], l[2], 0.77, 0.72, 0.65, l[3][1], l[3][2], l[3][3]) end
         end
+        GameTooltip:AddLine("Left-click: open or close all spell groups", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right-click: settings", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(SK.db.lock and "Shift-drag: move" or "Drag: move", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function()
         GameTooltip:Hide()
         recheckFade()
+    end)
+    -- Clicks on the orb's own (plain) frame; no secure button is touched. Right-click opens the settings. Left-click
+    -- opens every spell group, or closes them all when any is open (Rows.ToggleAll; in combat the change waits until it
+    -- ends). A left press that turned into a drag is not a click.
+    f:SetScript("OnMouseDown", function(self) self.dragged = false end)
+    f:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" then
+            if SK.ToggleSettings then SK.ToggleSettings() end
+        elseif button == "LeftButton" and not self.dragged then
+            if SK.Rows and SK.Rows.ToggleAll then SK.Rows.ToggleAll() end
+        end
     end)
 
     local pos = SK.db.pos

@@ -238,6 +238,21 @@ function Mock.Click(btn, which)
     if post then post(btn, which) end
 end
 
+-- A mouse click on a plain frame (not a button): OnMouseDown, then OnMouseUp.
+function Mock.MouseClick(f, which)
+    which = which or "LeftButton"
+    if f.scripts.OnMouseDown then f.scripts.OnMouseDown(f, which) end
+    if f.scripts.OnMouseUp then f.scripts.OnMouseUp(f, which) end
+end
+
+-- A drag with the mouse, as the game sends it: down, drag start, drag stop, up.
+function Mock.MouseDrag(f, point, relTo, relPoint, x, y)
+    if f.scripts.OnMouseDown then f.scripts.OnMouseDown(f, "LeftButton") end
+    if f.scripts.OnDragStart then f.scripts.OnDragStart(f, "LeftButton") end
+    Mock.Drag(f, point, relTo, relPoint, x, y)
+    if f.scripts.OnMouseUp then f.scripts.OnMouseUp(f, "LeftButton") end
+end
+
 -- A drag that ends with the frame at the given point.
 function Mock.Drag(f, point, relTo, relPoint, x, y)
     f.points = { { point, relTo, relPoint, x, y } }
