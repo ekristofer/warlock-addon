@@ -1,5 +1,11 @@
 # Shardkeeper
 
+## 1.0.0-beta7
+
+**Changed**
+- Missing armour pulses amber; the gold glow is only for the demon you have out.
+- The stone line under the orb says "ready" or "not made" instead of a count.
+
 ## 1.0.0-beta6
 
 **Fixed**

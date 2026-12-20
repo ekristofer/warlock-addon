@@ -5,16 +5,23 @@
 <h1 align="center">Shardkeeper</h1>
 <p align="center">A lean warlock widget for World of Warcraft: Forever</p>
 
+<p align="center">
+  <img src="docs/screenshots/closed.png" height="220" alt="The shard orb in game, groups closed: 13 shards, the Healthstone gem and the three group buttons">
+  &nbsp;
+  <img src="docs/screenshots/open.png" height="220" alt="The shard orb in game with all three groups open: buffs, demons and utility spells in rows beside their buttons">
+</p>
+<p align="center"><sub>In game on WoW Forever: groups closed (left) and all open (right).</sub></p>
+
 Shardkeeper is one small, movable widget: a soul shard orb with your stones and spells around it. It replaces the big all-in-one warlock addons with just the parts you use every day.
 
 ## Features
 
 - **Shard orb**: your total soul shards in the middle, and a ring that fills as your soul bag fills. Hover it for the soul bag and loose counts.
 - **Loose-shard limit**: set how many shards may sit outside soul bags. Over the limit, the count turns red and a **Delete** button removes the extra, one shard per click. Shards in a soul bag are never touched.
-- **Stone gem** on the orb's edge: green with the minutes left while your soulstone is on someone (and on whom), purple when one is in your bags, grey when you need to make one. Left-click uses one (a Soulstone goes on your friendly target, or on you), right-click makes one; `/sk gem` picks which stone it tracks (Soulstone, Healthstone, Spellstone or Firestone).
+- **Stone gem** on the orb's edge: green with the minutes left while your soulstone is on someone (and on whom), purple when one is in your bags ("ready"), grey when you need to make one ("not made"). Left-click uses one (a Soulstone goes on your friendly target, or on you), right-click makes one; `/sk gem` picks which stone it tracks (Soulstone, Healthstone, Spellstone or Firestone).
 - **Buffs, Demons, Utility**: three small round buttons just outside the orb. Click one to open its spells in a row beside it:
-  - Buffs: your best armour (Fel Armor, Demon Armor or Demon Skin; glows when it is missing), Unending Breath, Detect Invisibility, Shadow Ward, Soul Link.
-  - Demons: every demon you know, the active one outlined. Right-click summons with Fel Domination.
+  - Buffs: your best armour (Fel Armor, Demon Armor or Demon Skin; pulses amber when it is missing), Unending Breath, Detect Invisibility, Shadow Ward, Soul Link.
+  - Demons: every demon you know, the one you have out glows gold. Right-click summons with Fel Domination.
   - Utility: Healthstone, Soulstone, Spellstone or Firestone (each shows your count; left-click uses one, or makes one when you have none; right-click makes one), Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Banish, Enslave Demon and your mount.
   - Only spells you know are shown, at their best rank. Spells that lack a reagent or are on cooldown are dimmed.
 - **Summon queue**: when someone in your group types a keyword such as `123`, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you.
