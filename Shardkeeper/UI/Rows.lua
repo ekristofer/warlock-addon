@@ -67,11 +67,18 @@ local function setAttrs(b, plan)
 end
 
 Rows.TEMPLATE = "SecureUnitButtonTemplate"
+Rows.SetAttrs = setAttrs
+
+-- The secure cast button every spell button is made with, the gem's included: same template, same clicks.
+function Rows.NewSecureButton(parent, name)
+    local b = CreateFrame("Button", name, parent, Rows.TEMPLATE)
+    b:RegisterForClicks("AnyUp")
+    return b
+end
 
 local function makeButton(parent, name, item)
-    local b = CreateFrame("Button", name, parent, Rows.TEMPLATE)
+    local b = Rows.NewSecureButton(parent, name)
     b:SetSize(BTN, BTN)
-    b:RegisterForClicks("AnyUp")
     b.item = item
     b.edge = b:CreateTexture(nil, "BACKGROUND")
     b.edge:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
