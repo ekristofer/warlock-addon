@@ -12,6 +12,7 @@ Mock = {
     sent = {},          -- chat lines sent with SendChatMessage: { text, channel }
     shift = false,      -- IsShiftKeyDown()
     mouseOver = nil,    -- the frame the mouse is over, for MouseIsOver()
+    itemNames = {},     -- item ID -> the game's name, for C_Item.GetItemNameByID
 }
 
 NUM_BAG_SLOTS = 4
@@ -251,6 +252,7 @@ function Mock.Reset()
     Mock.group, Mock.raid, Mock.near = nil, false, {}  -- the summon queue: party or raid, and who is in range
     Mock.playerName = "Ada Lovelace"
     Mock.sent = {}
+    Mock.itemNames = {}
     Mock.shift, Mock.mouseOver = false, nil
     Mock.UseModernApi()
 end
@@ -285,7 +287,10 @@ function Mock.UseModernApi()
             if name then return { name = name } end
         end,
     }
-    C_Item = { GetItemCount = function(id) return Mock.items[id] or 0 end }
+    C_Item = {
+        GetItemCount = function(id) return Mock.items[id] or 0 end,
+        GetItemNameByID = function(id) return Mock.itemNames[id] end,
+    }
 end
 
 function Mock.UseOldApi()
