@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+Stone gem
+- A gem on the upper left edge of the orb tracks one warlock stone: Healthstone, Soulstone, Spellstone or Firestone. It shows green, purple or grey, and the count of that stone in your bags is on it.
+- Left-click creates the chosen stone, when your character knows its spell.
+- Right-click will open settings in a later version; for now it only says so. Choose the stone with `/sk gem <type>`. The choice is kept per character, and the default is Soulstone.
+- Hover the gem for the details.
+
+Soulstone
+- Casting a soulstone on a target starts a 30-minute timer, shown on the gem as green with the minutes left and the target's name on hover. It is kept through a reload. When the time runs out, the gem shows the soulstones in your bags.
+
+Development
+- 23 new tests in `tests/test_gem.lua` and `tests/test_soulstone.lua`; 88 tests in total.
+- Guesses, not yet checked in WoW Forever: the item IDs for each stone, the create spell IDs for Spellstone and Firestone, the 30-minute duration, and the spell name "Soulstone Resurrection" that starts the timer.
+
 ## 0.2.2
 
 Fixes

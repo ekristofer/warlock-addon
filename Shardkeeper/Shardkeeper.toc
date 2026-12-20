@@ -2,7 +2,7 @@
 ## Title: Shardkeeper
 ## Notes: Warlock shard orb: soul shard counts, a limit for loose shards and a one-click delete of the extra.
 ## Author: Kristofer
-## Version: 0.2.2
+## Version: 0.3.0
 ## Category: Class
 ## SavedVariablesPerCharacter: ShardkeeperCharDB
 
@@ -11,7 +11,10 @@ Core\Core.lua
 Core\Shards.lua
 Core\Compat.lua
 Core\Spells.lua
+Core\Stones.lua
+Core\Soulstone.lua
 
 # The orb widget and the spell rows
 UI\Orb.lua
 UI\Rows.lua
+UI\Gem.lua
