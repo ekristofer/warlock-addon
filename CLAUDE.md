@@ -9,7 +9,7 @@ Shardkeeper is a warlock addon for **WoW Forever** (soul shard orb, loose-shard 
 
 ## Build, run, test
 
-- No build step: the addon is plain Lua plus a TOC. To try it in game, copy the `Shardkeeper` folder to `World of Warcraft/_forever_/Interface/AddOns/` and `/reload`.
+- No build step: the addon is plain Lua plus a TOC. To try it in game, delete the old `Shardkeeper` folder, copy the new one to `World of Warcraft/_forever_/Interface/AddOns/` and **restart the game** (or log out to the character screen). `/reload` is only enough when files were changed in place; it does not read new or removed files (see the client notes below).
 - Tests: `pip install lupa`, then `python3 tests/run_tests.py` (add a word to run only matching files, `-v` to list passing tests). Exit code 1 means a failure. Run them before every PR.
 - The tests run on Lua 5.4; the game runs Lua 5.1. Avoid 5.2+ features (`goto`, integer division `//`, `utf8`, bit operators).
 
@@ -31,6 +31,19 @@ design/                 mockups
 ```
 
 New Lua files must be added to the TOC, in load order, with backslash paths (`Core\Core.lua`) under a `#` heading.
+
+## WoW Forever client notes
+
+What we learned in game. Check these before writing code that touches the client, and add to the list when something new turns up. The mock in `tests/wow_mock.lua` follows them.
+
+- **Interface 16001** is WoW Forever (confirmed by Kristofer). It is a modern-API client: Telegnome there uses `BackdropTemplate`, and Shardkeeper uses `C_Container`.
+- **`GetSpellInfo` is nil** (Kristofer's in-game error, 2026-12-20, build 0.2.0: `Rows.lua:23: attempt to call a nil value`). The namespaced functions are used instead. Never call spell, buff or item functions directly: go through `SK.Compat` (`Core/Compat.lua`), which prefers `C_Spell`, `C_SpellBook`, `C_UnitAuras` and `C_Item` and falls back to the old globals. It returns nil, false or 0 and never raises when neither exists. Other old globals (`UnitBuff`, `GetSpellTexture`, `GetItemCount`, `IsSpellKnown`) are not confirmed missing or present here; `/sk rows` prints which function each lookup uses.
+- **`/reload` does not read new files.** The game reads the TOC's file list when it starts or when you return to the character screen. After adding or removing a file, or changing the TOC, quit and restart the game. A new `Core.lua` next to an old file list fails at login (the exact failure of the first 0.2.0 test). `/reload` is fine when only existing files changed.
+- **Soul shards do not stack** (reported from play, relayed by the coordinator). The shard code still counts `stackCount`, so it works either way.
+- **One item delete per click goes through** (PR #5: the game removed one shard per click while the addon reported all of them). Deleting is a queue, and every step is checked by rescanning the bags. Trust the rescan, never the call.
+- **Spell IDs and names are unverified guesses** until checked in game. A button shows only when the spell is known and the game's name for its ID matches the list; use `/sk rows` to see which buttons are hidden and why.
+- **Secure buttons** (`SecureActionButtonTemplate`) cannot be created, moved, shown or have their attributes changed in combat. Rows queue such changes until `PLAYER_REGEN_ENABLED`.
+- **A release tag must equal the TOC `## Version:`** (`v0.2.1` for `## Version: 0.2.1`). The workflow checks this first and fails otherwise. Merge the version bump before tagging. To redo a tag, delete it (`git push origin --delete vX.Y.Z` and `git tag -d vX.Y.Z`), then tag the merged `main` again.
 
 ## Conventions
 

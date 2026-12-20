@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1
+
+Fixes
+- The spell rows now show up on WoW Forever. Version 0.2.0 stopped while building them because the game has no `GetSpellInfo`, so only the orb appeared. The addon now uses whichever spell, buff and item functions the game has.
+- If the rows cannot be built, the orb still works and the chat says why. After an update that adds files, it also tells you to restart the game, because `/reload` does not read new files.
+
+Spell rows
+- New `/sk rows` command: shows which game functions are used and, for each spell button, whether it is shown or hidden and why (spell not known, or the game names it differently). Use it to find spell IDs that are wrong for this game.
+- The armour no longer glows when the game cannot list your buffs.
+
+Development
+- 13 new tests in `tests/test_compat.lua`; 58 tests in total. The mock can now act as the modern, the old or a bare client.
+- `CLAUDE.md` has a "WoW Forever client notes" section, and the install steps say to restart the game instead of `/reload`.
+
 ## 0.2.0
 
 Spell rows

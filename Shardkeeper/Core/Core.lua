@@ -35,6 +35,17 @@ function SK.SetLimit(n)
     if SK.Refresh then SK.Refresh() end
 end
 
+-- Builds the spell rows without letting a problem there stop the orb: the orb is already built and
+-- refreshed even when the rows fail, and the chat says why.
+local function buildRows()
+    if not SK.BuildRows then
+        SK.Print("the spell rows are missing. Quit the game completely and start it again: /reload does not read new files.")
+        return
+    end
+    local ok, err = pcall(SK.BuildRows)
+    if not ok then SK.Print("the spell rows failed to build: " .. tostring(err)) end
+end
+
 local events = CreateFrame("Frame")
 SK.frame = events
 events:RegisterEvent("ADDON_LOADED")
@@ -47,7 +58,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         SK.LoadDB()
     elseif event == "PLAYER_LOGIN" then
         SK.BuildOrb()
-        SK.BuildRows()
+        buildRows()
         SK.Refresh()
     elseif SK.orb and (event == "BAG_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED") then
         SK.Refresh()
@@ -80,7 +91,13 @@ function SK.Slash(msg)
             SK.orb:SetPoint("CENTER")
         end
         SK.Print("orb moved back to the centre")
+    elseif cmd == "rows" then
+        if not SK.Rows then
+            SK.Print("the spell rows are not loaded. Quit the game completely and start it again: /reload does not read new files.")
+            return
+        end
+        for _, line in ipairs(SK.Rows.Report()) do SK.Print(line) end
     else
-        SK.Print("commands: /sk limit <n>, /sk show, /sk hide, /sk reset")
+        SK.Print("commands: /sk limit <n>, /sk show, /sk hide, /sk reset, /sk rows")
     end
 end
