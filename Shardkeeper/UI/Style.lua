@@ -32,6 +32,7 @@ Style.C = {
     orbText  = hex("f3eaff"),
     orbSub   = hex("c8b5e6"),
     muted    = hex("a89c8a"),
+    dim      = hex("9c907f"), -- quiet second lines ("on yourself")
     text     = hex("e9e2d6"),
     redBg    = hex("6b1f1a"), -- Delete
     redEdge  = hex("ff8a7a"),
@@ -109,35 +110,104 @@ function Style.Button(parent, name, w, h, look)
     return b
 end
 
--- A clean symbol drawn from plain colour shapes (no art): "shield", "horns" or "gem", in colour c on the fill
--- colour bg (the outline look is a smaller copy in the fill colour). Centred on the frame. Needs Texture:SetRotation;
--- without it nothing is drawn and the caller keeps its plain disc. Returns the list of textures, or nil.
-function Style.Glyph(frame, kind, c, bg)
-    local probe = frame:CreateTexture(nil, "ARTWORK", nil, 1)
-    if not probe.SetRotation then probe:Hide() return nil end
-    local list = {}
-    local function bar(w, h, x, y, deg, col, sub)
-        local t = (#list == 0) and probe or frame:CreateTexture(nil, "ARTWORK", nil, sub or 1)
-        t:SetSize(w, h)
-        t:SetPoint("CENTER", frame, "CENTER", x, y)
-        t:SetColorTexture(col[1], col[2], col[3], 1)
-        t:SetRotation(math.rad(deg or 0))
-        list[#list + 1] = t
-        return t
+-- Symbols, traced from the Main board's own SVG paths (design/project/Main.dc.html, a 24 by 24 box, y down). Each is a
+-- list of lines, each line a list of x, y points. Curves are cut into a few straight pieces.
+local function cubic(pts, x0, y0, x1, y1, x2, y2, x3, y3, n)
+    for i = 1, n do
+        local t = i / n
+        local u = 1 - t
+        pts[#pts + 1] = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3
+        pts[#pts + 1] = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3
     end
-    if kind == "shield" then
-        bar(13, 9, 0, 4, 0, c, 1)             -- outer: a block and a diamond for the point
-        bar(9.2, 9.2, 0, -1, 45, c, 1)
-        bar(9, 6, 0, 4.5, 0, bg, 2)           -- inner, in the fill colour
-        bar(6.3, 6.3, 0, -0.5, 45, bg, 2)
-    elseif kind == "horns" then
-        bar(2.6, 12, -5, 3, 28, c, 1)         -- two horns leaning out, and a stem
-        bar(2.6, 12, 5, 3, -28, c, 1)
-        bar(2.6, 8, 0, -4, 0, c, 1)
-        bar(8, 2.6, 0, -0.5, 0, c, 1)
-    else                                       -- gem
-        bar(11.5, 11.5, 0, 0, 45, c, 1)
-        bar(6.5, 6.5, 0, 0, 45, bg, 2)
+    return pts
+end
+
+local function shieldPath()
+    -- M12 3 l7 3 v6 c0 4 -3 7 -7 9 c-4 -2 -7 -5 -7 -9 V6 z
+    local p = { 12, 3, 19, 6, 19, 12 }
+    cubic(p, 19, 12, 19, 16, 16, 19, 12, 21, 4)
+    cubic(p, 12, 21, 8, 19, 5, 16, 5, 12, 4)
+    p[#p + 1], p[#p + 2], p[#p + 3], p[#p + 4] = 5, 6, 12, 3
+    return { p }
+end
+
+local function hornsPath()
+    -- M5 4 c0 5 3 7 7 7 s7 -2 7 -7 / M7 20 a5 5 0 0 1 10 0 / M12 11 v4
+    local bowl = { 5, 4 }
+    cubic(bowl, 5, 4, 5, 9, 8, 11, 12, 11, 4)
+    cubic(bowl, 12, 11, 16, 11, 19, 9, 19, 4, 4)
+    local dome = {}
+    for i = 0, 8 do
+        local a = math.pi - i * math.pi / 8
+        dome[#dome + 1] = 12 + 5 * math.cos(a)
+        dome[#dome + 1] = 20 - 5 * math.sin(a)
+    end
+    return { bowl, dome, { 12, 11, 12, 15 } }
+end
+
+Style.PATHS = {
+    shield = shieldPath(),
+    horns = hornsPath(),
+    gem = { { 6, 4, 18, 4, 21, 9, 12, 20, 3, 9, 6, 4 }, { 3, 9, 21, 9 } }, -- M6 4h12l3 5-9 11L3 9z M3 9h18
+}
+
+-- Draws a symbol from Style.PATHS as thin turned bars, size pixels across, centred on (x, y) from the frame's centre.
+-- Needs Texture:SetRotation (the orb's ring uses it too); without it nothing is drawn and nil is returned.
+function Style.Strokes(frame, kind, size, width, c, layer, sub, x, y)
+    local probe = frame:CreateTexture(nil, layer or "ARTWORK", nil, sub or 1)
+    if not probe.SetRotation then probe:Hide() return nil end
+    local k, list = size / 24, {}
+    x, y = x or 0, y or 0
+    for _, line in ipairs(Style.PATHS[kind] or Style.PATHS.gem) do
+        for i = 1, #line - 3, 2 do
+            local ax, ay = (line[i] - 12) * k, (12 - line[i + 1]) * k
+            local bx, by = (line[i + 2] - 12) * k, (12 - line[i + 3]) * k
+            local dx, dy = bx - ax, by - ay
+            local t = (#list == 0) and probe or frame:CreateTexture(nil, layer or "ARTWORK", nil, sub or 1)
+            -- one stroke width longer than the piece, so the joins close
+            t:SetSize(math.sqrt(dx * dx + dy * dy) + width, width)
+            t:SetPoint("CENTER", frame, "CENTER", x + (ax + bx) / 2, y + (ay + by) / 2)
+            t:SetColorTexture(c[1], c[2], c[3], 1)
+            t:SetRotation(math.atan2 and math.atan2(dy, dx) or math.atan(dy, dx))
+            list[#list + 1] = t
+        end
+    end
+    return list
+end
+
+-- Recolours a symbol drawn by Style.Strokes.
+function Style.Recolor(list, c, alpha)
+    for _, t in ipairs(list or {}) do t:SetColorTexture(c[1], c[2], c[3], alpha or 1) end
+end
+
+-- The group buttons' symbol: the board's shield, horns or gem in colour c (bg is no longer needed; kept so callers
+-- need not change). Returns the list of textures, or nil without Texture:SetRotation.
+function Style.Glyph(frame, kind, c, bg)
+    return Style.Strokes(frame, kind, 16, 1.6, c, "ARTWORK", 1)
+end
+
+-- A soft radial gradient as on the board (radial-gradient at 40% 35%: light, mid at 60%, dark at the edge), made of
+-- `steps` round discs that shrink toward the light spot, each a shade lighter. Drawn on `layer`, sublevels from -7 up,
+-- so steps can be at most 15. Returns the discs, the outermost (darkest) first; the caller anchors none of them.
+function Style.Gradient(frame, layer, anchor, size, light, mid, dark, steps)
+    steps = steps or 12
+    local R = size / 2
+    local fx, fy = -0.1 * size, 0.15 * size -- the light spot, from the centre (40% across, 35% down)
+    local far = 0.885 * size                -- the farthest corner from the light spot: 100% of the gradient
+    local function at(s)
+        local a, b, t
+        if s <= 0.6 then a, b, t = light, mid, s / 0.6 else a, b, t = mid, dark, math.min(1, (s - 0.6) / 0.4) end
+        return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t }
+    end
+    local list = {}
+    for i = 0, steps - 1 do
+        local t = i / (steps - 1)
+        local r = R * (1 - 0.85 * t)
+        local ox, oy = fx * t, fy * t
+        local d = r + math.sqrt((fx - ox) ^ 2 + (fy - oy) ^ 2) -- how far this disc's edge reaches from the light spot
+        local disc = Style.Disc(frame, layer, -7 + i, 2 * r, at(d / far))
+        disc:SetPoint("CENTER", anchor, "CENTER", ox, oy)
+        list[#list + 1] = disc
     end
     return list
 end

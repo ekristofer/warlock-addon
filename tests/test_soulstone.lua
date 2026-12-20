@@ -14,16 +14,17 @@ local function known()
     Mock.spells[OTHER_SPELL] = "Summon Imp"
 end
 
+-- The gem's bright ring carries the state's colour (the fill is a dark shade of it).
 local function colour(g)
-    local c = g.fill.texture
+    local c = g.border.texture
     return c[1], c[2], c[3]
 end
 
 test("a fresh character with no soulstone shows the grey gem", function()
     check(SK.gem ~= nil, "the gem is built at login")
     eq(SK.gem.status.state, "none")
-    eq(select(3, colour(SK.gem)), 0.45, "grey")
-    eq(SK.gem.label:GetText(), "")
+    local r, g, b = colour(SK.gem)
+    check(math.abs(r - g) < 0.1 and math.abs(g - b) < 0.1, "grey")
 end)
 
 test("a soulstone in the bags shows the purple gem and counts it", function()
@@ -32,7 +33,7 @@ test("a soulstone in the bags shows the purple gem and counts it", function()
     eq(SK.gem.status.state, "bag")
     eq(SK.gem.status.count, 1, "only soulstones count, not shards")
     local r, g, b = colour(SK.gem)
-    check(r > 0.6 and b > 0.9 and g < 0.4, "purple")
+    check(r > 0.6 and b > 0.9 and g < 0.55, "purple")
 end)
 
 test("soulstones in several bags are added together", function()
@@ -47,9 +48,9 @@ test("our own soulstone cast turns the gem green with the target and minutes", f
     eq(SK.gem.status.state, "out")
     eq(SK.gem.status.target, "Bob")
     eq(SK.gem.status.minutes, 30)
-    eq(SK.gem.label:GetText(), "30m")
+    eq(SK.orb.stoneTitle:GetText(), "Soulstone \194\183 30m", "minutes in the line under the orb")
     local r, g = colour(SK.gem)
-    check(g > 0.8 and r < 0.3, "green")
+    check(g > 0.8 and r < 0.5, "green")
 end)
 
 test("the minutes left count down", function()
@@ -58,7 +59,7 @@ test("the minutes left count down", function()
     Mock.now = 10 * 60
     SK.UpdateGem()
     eq(SK.gem.status.minutes, 20)
-    eq(SK.gem.label:GetText(), "20m")
+    eq(SK.orb.stoneTitle:GetText(), "Soulstone \194\183 20m")
 end)
 
 test("a soulstone on the target wins over one in the bags", function()

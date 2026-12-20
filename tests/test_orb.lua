@@ -1,11 +1,13 @@
 -- The orb: the numbers, the red count and the Delete button, the click, combat, moving and /sk.
 
-test("the orb shows the total and the bag and loose counts", function()
+test("the orb shows the total, and its tooltip the bag and loose counts", function()
     T.StandardBags()
     SK.Refresh()
     eq(SK.orb.total:GetText(), "12")
-    eq(SK.orb.bagVal:GetText(), "5")
-    eq(SK.orb.looseVal:GetText(), "7 / max " .. SK.db.limit)
+    local tip = SK.OrbTooltip()
+    eq(tip[2][1], "In soul bag")
+    eq(tip[2][2], "5")
+    eq(tip[3][2], "7 / max " .. SK.db.limit)
 end)
 
 test("the orb refreshes when the bags change", function()
@@ -35,7 +37,7 @@ test("at or under the limit: count is white and no Delete button", function()
     T.StandardBags()
     SK.SetLimit(7)
     local r, g = SK.orb.total:GetTextColor()
-    check(r == 1 and g == 1, "count is white")
+    check(r > 0.9 and g > 0.9, "count is white (the board's pale lilac white)")
     check(not SK.orb.delete:IsShown(), "no delete button")
 end)
 

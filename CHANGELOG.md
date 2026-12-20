@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.4
+
+Look (cleaner, and closer to the Main board in `design/project/`)
+- Under the orb there is now only the soulstone line, and the red Delete button when loose shards are over the limit. The "In soul bag / Loose" box and the "Within limit" box are gone. The two counts are in the orb's tooltip instead (hover the orb), with the loose count green or red.
+- The orb ring is thinner and runs right out to the edge, with a thin dark line inside it, as on the board. The purple core is bigger and lit from the upper left with a soft gradient, in place of the two flat highlight circles.
+- The shard total is the board's pale lilac white with a soft shadow, in place of a heavy black outline. It still turns amber and red.
+- The stone gem is drawn as on the board: a dark disc with a bright ring in the state's colour (green, purple or grey) and the board's gem symbol. The count and the minutes are no longer printed on the gem; they are in the line under the orb ("Healthstone · 1", "Soulstone · 24m").
+- The symbols on the Buffs, Demons and Utility buttons are traced from the board's own shield, horns and gem outlines, in place of the blocky shapes.
+
+Development
+- The tests for the counts box and the gem's number now check the tooltip and the line under the orb. 2 new tests in `tests/test_style.lua`; 184 tests in total.
+
 ## 0.5.3
 
 Fixes
