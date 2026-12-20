@@ -64,6 +64,12 @@ function Obj:SetColorTexture(r, g, b, a) self.texture = { r, g, b, a or 1 } end
 function Obj:SetSize(w, h) self.w, self.h = w, h end
 function Obj:GetSize() return self.w, self.h end
 function Obj:SetWidth(w) self.w = w end
+function Obj:GetWidth() return self.w or 0 end
+function Obj:GetHeight() return self.h or 0 end
+function Obj:SetFrameLevel(l) self.level = l end
+function Obj:GetFrameLevel() return self.level or 0 end
+function Obj:SetFrameStrata(s) self.strata = s end
+function Obj:GetFrameStrata() return self.strata or "MEDIUM" end
 function Obj:SetHeight(h) self.h = h end
 function Obj:SetPoint(...)
     guard(self)
@@ -86,7 +92,8 @@ function Obj:RegisterForDrag() end
 function Obj:SetMovable(v) self.movable = v and true or false end
 function Obj:IsMovable() return self.movable end
 function Obj:SetClampedToScreen() end
-function Obj:EnableMouse() end
+function Obj:EnableMouse(on) self.mouse = (on ~= false) end
+function Obj:IsMouseEnabled() return self.mouse == true end
 function Obj:StartMoving() end
 function Obj:StopMovingOrSizing() end
 function Obj:SetEnabled(v) self.enabled = v and true or false end

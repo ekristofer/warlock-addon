@@ -109,7 +109,9 @@ function SK.Slash(msg)
         SK.Print("orb moved back to the centre")
     elseif cmd == "gem" then
         local key = arg:lower()
-        if key == "" then
+        if key == "status" then
+            for _, line in ipairs(SK.GemReport()) do SK.Print(line) end
+        elseif key == "" then
             SK.Print("the gem tracks " .. SK.Stones.Get(SK.Stones.Choice()).title .. ". Choose: " .. SK.Stones.KeyList())
         elseif SK.Stones.Get(key) then
             SK.SetGemStone(key)
@@ -124,6 +126,6 @@ function SK.Slash(msg)
         end
         for _, line in ipairs(SK.Rows.Report()) do SK.Print(line) end
     else
-        SK.Print("commands: /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone>, /sk rows")
+        SK.Print("commands: /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone or status>, /sk rows")
     end
 end
