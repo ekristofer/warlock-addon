@@ -47,6 +47,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         SK.LoadDB()
     elseif event == "PLAYER_LOGIN" then
         SK.BuildOrb()
+        SK.BuildRows()
         SK.Refresh()
     elseif SK.orb and (event == "BAG_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED") then
         SK.Refresh()

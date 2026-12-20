@@ -27,6 +27,7 @@ Every test file runs in its own fresh Lua state, and the runner exits with 1 if 
 | `test_shards.lua` | Counting shards, the loose-shard limit, the Delete logic (whole stacks, splits, combat, cursor) |
 | `test_orb.lua` | The orb's numbers, red count, Delete button, click, combat, moving, `/sk` |
 | `test_smoke.lua` | The addon loads, defaults, orb built at login |
+| `test_rows.lua` | The spell rows: known spells, name check, armour glow, demon outline, Fel Domination, Healthstone, folding, combat deferral |
 
 ## Writing a test
 
@@ -39,4 +40,5 @@ end)
 
 - Bags are set by the test: `Mock.SetBag(bag, family, numSlots, { {itemID, count}, ... })`. Soul bags use `family = SK.Shards.SOUL_BAG_FLAG`.
 - `Mock.inCombat` and `Mock.cursor` set the state; `Mock.deleted` counts what the game deleted.
+- Spells and buffs: `Mock.spells[id] = name` marks a spell known, `Mock.auras` lists buffs, `Mock.pet` is the pet's family, `Mock.items[id]` a bag count. Changing a secure button (`SecureActionButtonTemplate`) in combat counts in `Mock.protectedWrites`, which should stay 0.
 - The mock runs Lua 5.4, not the game's Lua 5.1. Keep to what both support.
