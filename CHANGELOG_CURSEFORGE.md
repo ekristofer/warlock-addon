@@ -1,5 +1,14 @@
 # Shardkeeper
 
+## 1.0.0-beta5
+
+**New**
+- Track Demons in the Utility group.
+
+**Fixed**
+- Error spam in combat with the Buffs group open ("Auras cannot be accessed when secret").
+- Group buttons are evenly spaced around the orb.
+
 ## 1.0.0-beta4
 
 **New**

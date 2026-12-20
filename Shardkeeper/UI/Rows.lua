@@ -14,15 +14,19 @@ SK.Rows = Rows
 local BTN, GAP = 32, 4
 local CAT, CAT_RING = 30, 3 -- the group button: colour disc and gold ring width
 -- Where the group buttons sit, from the orb disc's centre: just outside its edge (radius 60), so they never cover the
--- shard count: centre distance 80 = 60 + the ring's radius + a gap. 36 apart, so open rows do not touch.
+-- shard count: centre distance 80 = 60 + the ring's radius + a gap. Spaced by equal angles (29 degrees from 41.5
+-- degrees up), so every pair is the same distance apart (40 px); equal heights on a circle left the top pair
+-- wider apart than the lower one (Kristofer, 1.0.0-beta4). Rows open at least 36 px apart, so they do not touch.
 local function catSpots()
     local spots = {}
-    for i, y in ipairs({ 50, 14, -22 }) do
-        spots[i] = { math.floor(math.sqrt(80 * 80 - y * y) + 0.5), y } -- whole pixels
+    for i = 1, 3 do
+        local a = math.rad(41.5 - (i - 1) * 29)
+        spots[i] = { math.floor(80 * math.cos(a) + 0.5), math.floor(80 * math.sin(a) + 0.5) } -- whole pixels
     end
     return spots
 end
 local SPOTS = catSpots()
+Rows.SPOTS = SPOTS
 local GOLD = { 1, 0.82, 0.2 }
 
 local built        -- the container, a child of the orb
@@ -486,7 +490,8 @@ end
 events:SetScript("OnEvent", function(_, event, unit)
     if not built then return end
     if event == "PLAYER_REGEN_ENABLED" then
-        if pending then Rows.Apply() end
+        -- Also redraw: buffs, the pet and usability could not be read in combat.
+        if pending or dirty() then Rows.Apply() else Rows.Refresh() end
         return
     end
     if (event == "UNIT_AURA" or event == "UNIT_PET") and unit ~= "player" then return end

@@ -387,7 +387,11 @@ function Mock.UseModernApi()
         if e then return { name = e[1], spellID = e[2] } end
     end
     C_UnitAuras = {
+        -- Like WoW Forever: refused outright in combat, not handed out as a secret.
         GetAuraDataByIndex = function(unit, i)
+            if Mock.inCombat and Mock.secrets then
+                error("GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'Shardkeeper'")
+            end
             local name = unit == "player" and Mock.auras[i]
             if name then return { name = Mock.Maybe(name) } end
         end,

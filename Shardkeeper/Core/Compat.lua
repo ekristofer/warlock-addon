@@ -198,10 +198,15 @@ function Compat.ItemName(id)
 end
 
 -- True or false when the player has a buff with this name; nil when this client has no way to look.
+-- In combat WoW Forever refuses aura lookups from an addon outright ("Auras cannot be accessed when secret while
+-- tainted", Kristofer, 1.0.0-beta4), so nothing is asked then: nil, "secret", and the caller keeps what it showed.
+-- The pcall is a second guard in case the game starts refusing outside combat too.
 function Compat.HasBuff(name)
+    if InCombatLockdown and InCombatLockdown() then return nil, "secret" end
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
         for i = 1, 40 do
-            local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok then return nil, "secret" end
             if Secret(aura) then return nil, "secret" end
             if not aura then return false end
             if Secret(aura.name) then return nil, "secret" end

@@ -89,6 +89,9 @@ Spells.ROWS = {
             { variants = { { id = 698, name = "Ritual of Summoning" } } },
             { variants = { { id = 29893, name = "Ritual of Souls" } } },
             { variants = { { id = 126, name = "Eye of Kilrogg" } } },
+            -- Kristofer calls it Track Demons; classic clients name the warlock spell Sense Demons (5500).
+            -- GUESS: the ID; either name is accepted and the spellbook lookup finds it if the ID differs.
+            { variants = family({ "Track Demons", { 5500 } }, { "Sense Demons", { 5500 } }) },
             { variants = family({ "Banish", { 18647, 710 } }) },
             { variants = family({ "Enslave Demon", { 11726, 11725, 1098 } }) },
             { variants = {

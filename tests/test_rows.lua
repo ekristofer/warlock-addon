@@ -79,6 +79,19 @@ test("the Demons row has the Incubus, Inferno and Ritual of Doom", function()
     check(button("demons", 18540):IsShown(), "Ritual of Doom")
 end)
 
+test("the Utility row has Track Demons, under either name", function()
+    local function shown(name)
+        for _, b in ipairs(SK.Rows.rows[3].buttons) do
+            if b:IsShown() and b:GetAttribute("spell") == name then return true end
+        end
+        return false
+    end
+    known({ [5500] = "Sense Demons" })
+    check(shown("Sense Demons"), "Sense Demons")
+    known({ [5500] = "Track Demons" })
+    check(shown("Track Demons"), "Track Demons")
+end)
+
 test("the Utility row has the mount: Dreadsteed over Felsteed", function()
     known({ [5784] = "Summon Felsteed" })
     local b = button("utility", 5784)
@@ -276,4 +289,15 @@ test("a stone made in combat switches the button to using it after combat, with 
     Mock.inCombat = false
     Mock.Fire("PLAYER_REGEN_ENABLED")
     eq(b:GetAttribute("type1"), "macro", "uses it after combat")
+end)
+
+test("the group buttons are evenly spaced around the orb", function()
+    local s = SK.Rows.SPOTS
+    local function dist(a, b) return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2) end
+    check(math.abs(dist(s[1], s[2]) - dist(s[2], s[3])) < 0.5, "equal gaps")
+    for i = 1, 3 do
+        eq(s[i][1], math.floor(s[i][1]), "whole pixels")
+        check(math.abs(dist(s[i], { 0, 0 }) - 80) < 1, "on the circle")
+    end
+    check(s[1][2] - s[2][2] >= 36 and s[2][2] - s[3][2] >= 36, "open rows do not touch")
 end)

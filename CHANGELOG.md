@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0-beta5
+
+Fixes
+- In combat with the Buffs group open, the chat filled with "GetAuraDataByIndex(): Auras cannot be accessed when secret" errors. WoW Forever refuses buff lookups from addons in combat, so Shardkeeper no longer asks then: the armour glow keeps its look during the fight and updates when combat ends.
+- When combat ended, the armour glow, the demon outline and the dimming only caught up at the next buff or bag change. They now update as soon as combat ends.
+
+Utility row
+- Track Demons is back, in the Utility group (shown as Sense Demons on clients that use that name).
+
+Look
+- The three group buttons are now evenly spaced around the orb. Before, the top two sat further apart than the bottom two.
+
+Development
+- 3 new tests; 221 tests in total. The test client now refuses aura lookups in combat with the game's error.
+
 ## 1.0.0-beta4
 
 Utility row

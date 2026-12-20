@@ -233,7 +233,7 @@ test("rows open to the left: the group buttons and the rows are mirrored", funct
     Mock.Click(w.c.open[2].b)
     eq(SK.db.rows.open, "left")
     local _, _, _, x = rf.cat:GetPoint()
-    check(x < 0, "group button on the orb's left")
+    check(x < 60, "group button on the orb's left (left of the disc's centre)")
     eq(rf:GetPoint(1), "TOPRIGHT", "the row runs out to the left")
     Mock.Click(w.c.open[1].b)
     _, _, _, x = rf.cat:GetPoint()
