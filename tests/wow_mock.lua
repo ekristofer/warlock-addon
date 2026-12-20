@@ -16,6 +16,24 @@ Mock = {
 }
 
 NUM_BAG_SLOTS = 4
+
+-- Secret values. In combat WoW Forever hands addons some values as secrets (Kristofer's error, 1.0.0-beta2:
+-- "attempt to compare local 'start' (a secret number value ...)"). The mock does the same while Mock.inCombat and
+-- Mock.secrets are set (Mock.Reset turns it on): cooldowns, usability, buff names, the pet's family, cast spell IDs and
+-- chat lines come back as secrets. Comparing a secret, doing arithmetic on it or joining it to a string raises the
+-- game's error. issecretvalue tells them apart.
+local SecretMeta = {}
+local function secretError() error("attempt to compare a secret value (a secret number value, while execution tainted by 'Shardkeeper')", 2) end
+for _, m in ipairs({ "__lt", "__le", "__add", "__sub", "__mul", "__div", "__unm", "__concat", "__len", "__index", "__call" }) do
+    SecretMeta[m] = secretError
+end
+function Mock.Secret() return setmetatable({}, SecretMeta) end
+function issecretvalue(v) return type(v) == "table" and getmetatable(v) == SecretMeta end
+-- A value as the game would hand it now: secret in combat (when Mock.secrets is on), else as it is.
+function Mock.Maybe(v)
+    if Mock.inCombat and Mock.secrets then return Mock.Secret() end
+    return v
+end
 SlashCmdList = {}
 
 -- Clock and target: the tests move time with Mock.now and pick a target with Mock.targetName.
@@ -218,10 +236,22 @@ function GameTooltip:Hide() end
 -- Events and clicks
 ---------------------------------------------------------------------------
 -- Calls OnEvent on every frame that registered the event.
+-- Event arguments the game makes secret in combat (Mock.secrets): a cast's spell ID, a chat line and its sender.
+local SECRET_ARGS = {
+    UNIT_SPELLCAST_SUCCEEDED = { [3] = true },
+    CHAT_MSG_PARTY = { true, true }, CHAT_MSG_PARTY_LEADER = { true, true },
+    CHAT_MSG_RAID = { true, true }, CHAT_MSG_RAID_LEADER = { true, true }, CHAT_MSG_WHISPER = { true, true },
+}
+
 function Mock.Fire(event, ...)
+    local args = { n = select("#", ...), ... }
+    local secret = SECRET_ARGS[event]
+    if secret and Mock.inCombat and Mock.secrets then
+        for i in pairs(secret) do args[i] = Mock.Secret() end
+    end
     for _, f in ipairs({ unpack(Mock.frames) }) do
         local fn = f.scripts.OnEvent
-        if fn and f.events[event] then fn(f, event, ...) end
+        if fn and f.events[event] then fn(f, event, unpack(args, 1, args.n)) end
     end
 end
 
@@ -307,6 +337,7 @@ function Mock.Reset()
     Mock.cooldowns = {} -- spell ID -> seconds of cooldown running
     Mock.book = nil     -- the spellbook as { {name, id}, ... }; nil leaves the spellbook functions out
     Mock.shift, Mock.mouseOver = false, nil
+    Mock.secrets = true -- in combat, some values come back secret (see Mock.Secret)
     Mock.UseModernApi()
 end
 
@@ -314,7 +345,7 @@ end
 -- Spells, auras, pet and item counts (the rows read these)
 ---------------------------------------------------------------------------
 function UnitExists(unit) return unit == "pet" and Mock.pet ~= nil end
-function UnitCreatureFamily(unit) if unit == "pet" then return Mock.pet end end
+function UnitCreatureFamily(unit) if unit == "pet" then return Mock.Maybe(Mock.pet) end end
 
 -- The game functions the addon reads through Shardkeeper's Compat layer come in shapes. WoW Forever has
 -- the namespaced one (C_Spell and friends) and lacks GetSpellInfo; an older client has the global one.
@@ -338,10 +369,10 @@ function Mock.UseModernApi()
             local name = Mock.spells[id]
             if name then return { name = name, spellID = id } end
         end,
-        IsSpellUsable = function(id) return not Mock.unusable[id] end,
+        IsSpellUsable = function(id) return Mock.Maybe(not Mock.unusable[id]) end,
         GetSpellCooldown = function(id)
             local cd = Mock.cooldowns[id]
-            return { startTime = cd and 1 or 0, duration = cd or 0, isEnabled = true }
+            return { startTime = Mock.Maybe(cd and 1 or 0), duration = Mock.Maybe(cd or 0), isEnabled = true }
         end,
         GetSpellTexture = function(id) return "spell-" .. tostring(id) end,
     }
@@ -358,7 +389,7 @@ function Mock.UseModernApi()
     C_UnitAuras = {
         GetAuraDataByIndex = function(unit, i)
             local name = unit == "player" and Mock.auras[i]
-            if name then return { name = name } end
+            if name then return { name = Mock.Maybe(name) } end
         end,
     }
     C_Item = {

@@ -159,6 +159,7 @@ end)
 
 test("a person who joins in combat is said in chat and added when combat ends; nothing protected changes", function()
     Mock.inCombat = true
+    Mock.secrets = false -- a chat line the game lets us read in combat (when it is secret, see test_secret.lua)
     say("123", "Aldrin Holloway")
     eq(Mock.protectedWrites, 0, "the pop-up holds secure buttons: no change in combat")
     check(not Q.frame:IsShown(), "the pop-up cannot be shown in combat")

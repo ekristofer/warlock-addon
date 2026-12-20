@@ -23,8 +23,9 @@ local SHARD_NAME = "Soul Shard"
 -- The item ID in a bag slot: the ID field the game gives, else the number in the item link.
 function Shards.ItemId(info)
     if not info then return nil end
-    if info.itemID then return info.itemID end
-    if info.hyperlink then return tonumber(info.hyperlink:match("item:(%d+)")) end
+    local Secret = SK.Compat and SK.Compat.Secret or function() return false end
+    if not Secret(info.itemID) and info.itemID then return info.itemID end
+    if not Secret(info.hyperlink) and info.hyperlink then return tonumber(info.hyperlink:match("item:(%d+)")) end
     return nil
 end
 
@@ -84,7 +85,8 @@ function Shards.Scan(api)
     local scan = { total = 0, soul = 0, loose = 0, slots = {}, room = 0 }
     Shards.Walk(function(bag, slot, info, id, bagged)
         if Shards.IsShard(id) then
-            local count = info.stackCount or 1
+            local count = info.stackCount
+            if SK.Compat.Secret(count) or not count then count = 1 end
             scan.total = scan.total + count
             if bagged then
                 scan.soul = scan.soul + count

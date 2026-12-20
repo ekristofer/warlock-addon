@@ -8,11 +8,22 @@ local SK = ns.SK
 local Compat = {}
 SK.Compat = Compat
 
+-- Secret values. In combat this client hands addons some values as "secret" (a cooldown's start, a buff's name, a
+-- cast's spell ID): they can be shown by the game's own widgets, but comparing them, doing arithmetic on them or
+-- testing them raises "attempt to compare ... (a secret number value, while execution tainted by 'Shardkeeper')"
+-- (Kristofer's error, 1.0.0-beta2, 58 times in one fight). Every value that may be secret is checked with this before
+-- it is used; a secret one is treated as "can't tell" and the last known state is kept.
+function Compat.Secret(v)
+    return issecretvalue ~= nil and issecretvalue(v) == true
+end
+local Secret = Compat.Secret
+
 -- The game's name for a spell ID, or nil when the game has no such spell.
 function Compat.SpellName(id)
     if C_Spell and C_Spell.GetSpellInfo then
         local info = C_Spell.GetSpellInfo(id)
-        return type(info) == "table" and info.name or nil
+        if Secret(info) or type(info) ~= "table" or Secret(info.name) then return nil end
+        return info.name
     end
     if GetSpellInfo then return (GetSpellInfo(id)) end
     return nil
@@ -146,7 +157,8 @@ function Compat.SpellState(v)
 end
 
 -- Whether a spell can be cast now: false when it lacks a reagent or mana, or is on a cooldown longer than the global
--- one. True when this client cannot tell, so nothing is dimmed by mistake.
+-- one. True when this client has no way to ask, so nothing is dimmed by mistake. Nil when the answer is secret (in
+-- combat): the caller keeps what it showed before.
 function Compat.IsUsable(id)
     local usable
     if C_Spell and C_Spell.IsSpellUsable then
@@ -156,14 +168,17 @@ function Compat.IsUsable(id)
     else
         usable = true
     end
+    if Secret(usable) then return nil end
     if not usable then return false end
     local start, duration
     if C_Spell and C_Spell.GetSpellCooldown then
         local cd = C_Spell.GetSpellCooldown(id)
+        if Secret(cd) then return nil end
         if type(cd) == "table" then start, duration = cd.startTime, cd.duration end
     elseif GetSpellCooldown then
         start, duration = GetSpellCooldown(id)
     end
+    if Secret(start) or Secret(duration) then return nil end
     if start and duration and start > 0 and duration > 1.5 then return false end
     return true
 end
@@ -175,7 +190,9 @@ function Compat.ItemName(id)
     if itemNames[id] then return itemNames[id] end
     local name
     if C_Item and C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(id) end
+    if Secret(name) then return nil end
     if not name and GetItemInfo then name = GetItemInfo(id) end
+    if Secret(name) then return nil end
     if name then itemNames[id] = name end
     return name
 end
@@ -185,7 +202,9 @@ function Compat.HasBuff(name)
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
         for i = 1, 40 do
             local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            if Secret(aura) then return nil, "secret" end
             if not aura then return false end
+            if Secret(aura.name) then return nil, "secret" end
             if aura.name == name then return true end
         end
         return false
@@ -193,6 +212,7 @@ function Compat.HasBuff(name)
     if UnitBuff then
         for i = 1, 40 do
             local n = UnitBuff("player", i)
+            if Secret(n) then return nil, "secret" end
             if not n then return false end
             if n == name then return true end
         end
@@ -208,9 +228,15 @@ function Compat.ItemCount(id)
 end
 
 -- The creature family of the active pet, or nil.
+-- The second result is "secret" when the game hides the answer in combat; the caller keeps what it showed.
 function Compat.PetFamily()
-    if UnitExists and UnitExists("pet") and UnitCreatureFamily then return UnitCreatureFamily("pet") end
-    return nil
+    if not (UnitExists and UnitCreatureFamily) then return nil end
+    local exists = UnitExists("pet")
+    if Secret(exists) then return nil, "secret" end
+    if not exists then return nil end
+    local family = UnitCreatureFamily("pet")
+    if Secret(family) then return nil, "secret" end
+    return family
 end
 
 -- Which function each lookup uses on this client, as lines for /sk rows.

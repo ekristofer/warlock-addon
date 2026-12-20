@@ -1,5 +1,10 @@
 # Shardkeeper
 
+## 1.0.0-beta3
+
+**Fixed**
+- Error spam in combat ("a secret number value").
+
 ## 1.0.0-beta2
 
 **New**
