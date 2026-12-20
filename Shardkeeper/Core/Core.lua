@@ -22,6 +22,11 @@ SK.DEFAULTS = {
     lock = true,       -- the orb only moves while shift is held
     fade = false,      -- out of combat, the orb fades until the mouse is over it
     gemStone = "soulstone",
+    ring = {
+        sections = true,   -- the ring is cut into sections: one per soul bag slot, or up to the goal
+        goal = 10,         -- with no soul bag, the ring fills toward this many shards (0: no goal, an empty ring)
+        inner = "none",    -- the thin ring inside: "none", "mana", "health" or "both" (health left, mana right)
+    },
     delete = {
         button = true,     -- show the Delete button on the orb when over the limit
         confirm = false,   -- a second click is needed to delete

@@ -21,6 +21,7 @@ function T.Reset()
     SK.strict = true -- the safety net (SK.Safe) re-raises in tests instead of printing
     SK.safeWarned = {}
     if SK.Soulstone then SK.Soulstone.pending = nil end
+    if SK.ForgetGauge then SK.ForgetGauge() end
     Mock.Fire("ADDON_LOADED", "Shardkeeper")
     Mock.Fire("PLAYER_LOGIN")
     -- The groups start closed in the game; most tests want the spell buttons shown, so they start open.

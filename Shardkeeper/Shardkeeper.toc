@@ -2,7 +2,7 @@
 ## Title: Shardkeeper
 ## Notes: A lean warlock widget: soul shard orb with a loose-shard limit, soulstone gem, spell rows and a summon queue.
 ## Author: Kristofer
-## Version: 1.0.0-beta7
+## Version: 1.0.0-beta8
 ## Category: Class
 ## IconTexture: Interface\AddOns\Shardkeeper\Media\Icon
 ## SavedVariablesPerCharacter: ShardkeeperCharDB
