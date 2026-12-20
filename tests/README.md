@@ -24,15 +24,15 @@ Every test file runs in its own fresh Lua state, and the runner exits with 1 if 
 | `wow_mock.lua` | The fake client: frames, textures, events (`Mock.Fire`), clicks, drags, bags (`Mock.SetBag`), the cursor, combat |
 | `testlib.lua` | `test`, `check`, `eq`; every test starts from a fresh world (`T.Reset`) |
 | `run_tests.py` | Loads everything and runs the `test_*.lua` files |
-| `test_shards.lua` | Counting shards, the loose-shard limit, the Delete logic (whole stacks, splits, combat, cursor) |
-| `test_orb.lua` | The orb's numbers, red count, Delete button, click, combat, moving, `/sk` |
+| `test_shards.lua` | Counting shards, the loose-shard limit, one delete and its confirmation by the next bag update (stacks, splits, combat, cursor, refused pick-ups) |
+| `test_orb.lua` | The orb's numbers, bundled bag updates, red count, Delete one per click, combat, moving, `/sk hide`/`show`/`reset` in combat |
 | `test_smoke.lua` | The addon loads, defaults, orb built at login |
 | `test_style.lua` | The look: orb ring, round shapes, count badge, drawn buttons and queue panel, no secure change in combat |
-| `test_rows.lua` | The spell rows: known spells, name check, armour glow, demon outline, Fel Domination, Healthstone, folding, combat deferral |
+| `test_rows.lua` | The spell rows: known spells, name check with ranks, best rank, lookup by name in the spellbook, armour glow, demon outline, Fel Domination, Healthstone ranks, dimmed spells, mount and demons, `/sk rows` unlisted spells, folding, combat deferral |
 | `test_cast.lua` | What a click on a spell button is set up to do: the unit-button template, numbered left and right click attributes, Healthstone item, clearing, combat |
 | `test_gem.lua` | The stone gem: choosing the stone with `/sk gem`, counting it in the bags, the left-click create spell (set out of combat), right-click |
 | `test_soulstone.lua` | The soulstone gem: green timer from our own cast, the target and minutes, 30-minute expiry, purple and grey from the bags, saved through a reload |
-| `test_queue.lua` | The summon queue: keywords in party, raid and whispers, the pop-up, the Summon macro and chat line, names with a space and a realm, X and range, combat |
+| `test_queue.lua` | The summon queue: keywords in party, raid and whispers, the pop-up, the Summon macro and chat line, names with a space and a realm, X and range, zone and footer, "Summoning...", combat (nothing protected changes) |
 | `test_settings.lua` | The 0.5 settings: saved defaults filled in per key, the settings version, summon keywords and switches, the settings window and its controls, row size and direction deferred in combat, lock and fade, delete confirm and the warning, chat lines, minimap button, gem right-click |
 | `test_compat.lua` | The compatibility layer: modern, old and bare client shapes, `/sk rows`, and the orb surviving a missing or failing rows file |
 
@@ -47,6 +47,8 @@ end)
 
 - Bags are set by the test: `Mock.SetBag(bag, family, numSlots, { {itemID, count}, ... })`. Soul bags use `family = SK.Shards.SOUL_BAG_FLAG`.
 - `Mock.inCombat` and `Mock.cursor` set the state; `Mock.deleted` counts what the game deleted.
-- Spells and buffs: `Mock.spells[id] = name` marks a spell known, `Mock.auras` lists buffs, `Mock.pet` is the pet's family, `Mock.items[id]` a bag count. Changing a secure button (`SecureActionButtonTemplate`) in combat counts in `Mock.protectedWrites`, which should stay 0.
+- Bag updates are bundled by the addon: use `T.Bags()` (fires `BAG_UPDATE` and waits the short delay). `T.Healthstones(n)` puts n Healthstones in bag 1.
+- `Mock.unusable[id]` and `Mock.cooldowns[id]` make a spell unusable or on cooldown; `Mock.book = { {name, id}, ... }` fills the spellbook (fire `SPELLS_CHANGED` after); `Mock.itemNames[id]` names an item.
+- Spells and buffs: `Mock.spells[id] = name` marks a spell known, `Mock.auras` lists buffs, `Mock.pet` is the pet's family, `Mock.items[id]` a bag count. Changing a secure button, or a frame that holds one (the orb, the rows, the summon pop-up), in combat counts in `Mock.protectedWrites`, which should stay 0.
 - Client shapes: every test starts with the modern one (`C_Spell`, `C_SpellBook`, `C_UnitAuras`, `C_Item`, no `GetSpellInfo`), like WoW Forever. `Mock.UseOldApi()` switches to the old globals and `Mock.UseBareApi()` to a client with none of them.
 - The mock runs Lua 5.4, not the game's Lua 5.1. Keep to what both support.

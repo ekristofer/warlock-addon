@@ -19,7 +19,6 @@ function Shards.IsSoulBag(family)
 end
 
 local SHARD_NAME = "Soul Shard"
-local nameCache = {}  -- item ID -> the game's name, once it is known
 
 -- The item ID in a bag slot: the ID field the game gives, else the number in the item link.
 function Shards.ItemId(info)
@@ -29,15 +28,8 @@ function Shards.ItemId(info)
     return nil
 end
 
--- The game's name for an item, or nil while the client has not loaded it.
 local function nameOf(itemID)
-    if not itemID then return nil end
-    if nameCache[itemID] then return nameCache[itemID] end
-    local name
-    if C_Item and C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(itemID) end
-    if not name and GetItemInfo then name = GetItemInfo(itemID) end
-    if name then nameCache[itemID] = name end
-    return name
+    return SK.Compat and SK.Compat.ItemName(itemID)
 end
 
 -- Whether an item is a soul shard: by the ID we know, or else by the game's name for the item. The name check
@@ -69,55 +61,59 @@ function Shards.IsBagged(bag, family)
     return bag == Shards.REAGENT_BAG or Shards.IsSoulBag(family)
 end
 
--- Counts shards in the backpack and bags. Returns { total, soul, loose, slots }, where slots lists
--- every shard stack as { bag, slot, count, soul }.
-function Shards.Scan(api)
+-- The one bag walk every count uses (shards, stones, the ring's room): calls fn(bag, slot, info, itemID, bagged)
+-- for every filled slot of every bag in Shards.Bags(), where bagged says shards there are safe (soul bag or reagent
+-- bag). onBag(bag, numSlots, family), when given, runs once per bag before its slots.
+function Shards.Walk(fn, api, onBag)
     api = api or C_Container
-    local scan = { total = 0, soul = 0, loose = 0, slots = {} }
     for _, bag in ipairs(Shards.Bags()) do
         local numSlots = api.GetContainerNumSlots(bag) or 0
         local _, family = api.GetContainerNumFreeSlots(bag)
-        local inSoulBag = Shards.IsBagged(bag, family)
+        if onBag then onBag(bag, numSlots, family) end
+        local bagged = Shards.IsBagged(bag, family)
         for slot = 1, numSlots do
             local info = api.GetContainerItemInfo(bag, slot)
-            if info and Shards.IsShard(Shards.ItemId(info)) then
-                local count = info.stackCount or 1
-                scan.total = scan.total + count
-                if inSoulBag then
-                    scan.soul = scan.soul + count
-                else
-                    scan.loose = scan.loose + count
-                end
-                scan.slots[#scan.slots + 1] = { bag = bag, slot = slot, count = count, soul = inSoulBag }
-            end
+            if info then fn(bag, slot, info, Shards.ItemId(info), bagged) end
         end
     end
+end
+
+-- Counts shards in the backpack and bags. Returns { total, soul, loose, slots, room }, where slots lists
+-- every shard stack as { bag, slot, count, soul } and room is the number of slots in soul bags (for the ring).
+function Shards.Scan(api)
+    local scan = { total = 0, soul = 0, loose = 0, slots = {}, room = 0 }
+    Shards.Walk(function(bag, slot, info, id, bagged)
+        if Shards.IsShard(id) then
+            local count = info.stackCount or 1
+            scan.total = scan.total + count
+            if bagged then
+                scan.soul = scan.soul + count
+            else
+                scan.loose = scan.loose + count
+            end
+            scan.slots[#scan.slots + 1] = { bag = bag, slot = slot, count = count, soul = bagged }
+        end
+    end, api, function(_, numSlots, family)
+        if Shards.IsSoulBag(family) then scan.room = scan.room + numSlots end
+    end)
     return scan
 end
 
 -- Lines for /sk shards: each bag's family (soul bag or not) and each item in it, with its ID and name, so the
 -- real IDs can be checked on the client. Long bags are cut after 60 items.
 function Shards.Report(api)
-    api = api or C_Container
     local lines = {}
     local items = 0
-    for _, bag in ipairs(Shards.Bags()) do
-        local numSlots = api.GetContainerNumSlots(bag) or 0
-        local _, family = api.GetContainerNumFreeSlots(bag)
+    Shards.Walk(function(_, slot, info, id)
+        items = items + 1
+        if items <= 60 then
+            lines[#lines + 1] = "  slot " .. slot .. ": item " .. tostring(id) .. " " .. tostring(nameOf(id) or "(name not loaded)")
+                .. " x" .. tostring(info.stackCount or 1) .. (Shards.IsShard(id) and " [shard]" or "")
+        end
+    end, api, function(bag, numSlots, family)
         local label = bag == Shards.REAGENT_BAG and " (reagent bag)" or (Shards.IsSoulBag(family) and " (soul bag)" or "")
         lines[#lines + 1] = "bag " .. bag .. ": " .. numSlots .. " slots, family " .. tostring(family) .. label
-        for slot = 1, numSlots do
-            local info = api.GetContainerItemInfo(bag, slot)
-            if info then
-                items = items + 1
-                if items <= 60 then
-                    local id = Shards.ItemId(info)
-                    lines[#lines + 1] = "  slot " .. slot .. ": item " .. tostring(id) .. " " .. tostring(nameOf(id) or "(name not loaded)")
-                        .. " x" .. tostring(info.stackCount or 1) .. (Shards.IsShard(id) and " [shard]" or "")
-                end
-            end
-        end
-    end
+    end)
     if items > 60 then lines[#lines + 1] = "  ... " .. (items - 60) .. " more items not listed" end
     return lines
 end
@@ -127,12 +123,23 @@ function Shards.Excess(scan, limit)
     return math.max(0, scan.loose - (limit or 0))
 end
 
--- Deletes ONE loose shard: the first loose stack, one item off it. The game may refuse some deletes,
--- so the result is checked by a rescan of the bags. Returns true only when one less loose shard is
--- there afterwards; otherwise false and a reason: "combat", "cursor", "none", "pickup" or "unconfirmed".
-function Shards.DeleteOne(api)
+-- Deleting. WoW Forever lets one item delete through per click (PR #5), so a click deletes ONE loose shard: the first
+-- loose stack, one item off it. The bags often change only a moment later, so the delete is not trusted at once: it
+-- waits, and the next bag update (or a rescan after CONFIRM_SECS when none comes) says whether the shard is gone.
+Shards.CONFIRM_SECS = 2
+local waiting = nil -- { loose = loose shards before the delete, token } while a delete waits for its confirmation
+
+function Shards.IsWaiting()
+    return waiting ~= nil
+end
+
+-- Picks up one loose shard and deletes it. Returns true when the delete was sent (not yet confirmed); otherwise
+-- false and a reason: "combat", "cursor", "waiting", "none" or "pickup". onResult(confirmed, scan) runs once,
+-- when the bags show the shard gone (true) or after CONFIRM_SECS without that (false).
+function Shards.DeleteOne(onResult, api)
     api = api or C_Container
     if InCombatLockdown() then return false, "combat" end
+    if waiting then return false, "waiting" end
     if GetCursorInfo() then return false, "cursor" end
 
     local before = Shards.Scan(api)
@@ -151,45 +158,33 @@ function Shards.DeleteOne(api)
     DeleteCursorItem()
     ClearCursor()
 
-    if Shards.Scan(api).loose == before.loose - 1 then return true end
-    return false, "unconfirmed"
-end
-
--- The queue: removes the loose shards over the limit, one confirmed delete per step, with a short
--- pause between steps. It stops early when the game does not confirm a delete, when combat starts,
--- or when something is on the cursor. The limit is read again on every step.
-Shards.STEP_DELAY = 0.25
-local queue = nil
-
-function Shards.IsQueueing()
-    return queue ~= nil
-end
-
--- onStep(removed, left) runs after each confirmed delete; onDone(removed, reason) runs once at the end,
--- with reason "done" when nothing is left over the limit. Returns false if a queue is already running.
-function Shards.StartQueue(getLimit, onStep, onDone)
-    if queue then return false end
-    queue = { removed = 0, getLimit = getLimit, onStep = onStep, onDone = onDone }
-    Shards.Step()
+    local token = {}
+    waiting = { loose = before.loose, token = token, onResult = onResult, api = api }
+    if C_Timer and C_Timer.After then
+        C_Timer.After(Shards.CONFIRM_SECS, function()
+            if waiting and waiting.token == token then Shards.Confirm(true) end
+        end)
+    end
     return true
 end
 
-function Shards.Step()
-    local q = queue
-    if not q then return end
-    local limit = q.getLimit()
-    if Shards.Excess(Shards.Scan(), limit) <= 0 then return Shards.Finish("done") end
-
-    local ok, why = Shards.DeleteOne()
-    if not ok then return Shards.Finish(why) end
-
-    q.removed = q.removed + 1
-    q.onStep(q.removed, Shards.Excess(Shards.Scan(), limit))
-    C_Timer.After(Shards.STEP_DELAY, Shards.Step)
+-- Called on every (bundled) bag update, and once by the timer with final = true. Ends the wait when the rescan shows
+-- one loose shard fewer, or, on the final check, says the delete did not go through. Returns the scan.
+function Shards.Confirm(final)
+    local w = waiting
+    if not w then return nil end
+    local scan = Shards.Scan(w.api)
+    if scan.loose < w.loose then
+        waiting = nil
+        if w.onResult then w.onResult(true, scan) end
+    elseif final then
+        waiting = nil
+        if w.onResult then w.onResult(false, scan) end
+    end
+    return scan
 end
 
-function Shards.Finish(reason)
-    local q = queue
-    queue = nil
-    if q then q.onDone(q.removed, reason) end
+-- Forgets a delete that is waiting, without a result (used by the tests between runs).
+function Shards.ClearWaiting()
+    waiting = nil
 end

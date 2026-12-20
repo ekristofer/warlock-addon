@@ -18,7 +18,7 @@ local CAT, CAT_RING = 30, 3 -- the group button: colour disc and gold ring width
 local function catSpots()
     local spots = {}
     for i, y in ipairs({ 50, 14, -22 }) do
-        spots[i] = { math.sqrt(80 * 80 - y * y), y }
+        spots[i] = { math.floor(math.sqrt(80 * 80 - y * y) + 0.5), y } -- whole pixels
     end
     return spots
 end
@@ -30,27 +30,29 @@ local rowList = {} -- row frames in order: { key, row, cat, buttons }
 local buttons = {} -- every spell button
 local pending = false
 
--- The first variant the character knows, whose game name matches the list. Nil when none does.
+-- The first variant the character knows, whose game name matches the list (a rank in brackets is allowed), and the
+-- game's name for it. Nil when none does. The same check as the gem's (Compat.Resolve).
 function Rows.Resolve(variants)
-    for _, v in ipairs(variants) do
-        if Compat.IsSpellKnown(v.id) and Compat.SpellName(v.id) == v.name then return v end
-    end
-    return nil
+    return Compat.Resolve(variants)
 end
 
--- What a button does: { type, spell, item, type2, spell2 }, or nil when the button is not shown.
+-- What a button does: { type, spell, item, type2, spell2, id }, or nil when the button is not shown. `spell` is the
+-- game's own name for the spell (with its rank, if the game adds one), so the cast is the rank that was found. A
+-- stone button (the Healthstone) uses a stone from the bags by its item ID when there is one, any rank.
 function Rows.PlanFor(item)
     local plan
-    if item.healthstone and Compat.ItemCount(Spells.HEALTHSTONE.id) > 0 then
-        plan = { type = "item", item = Spells.HEALTHSTONE.name }
+    local count, stoneId = 0, nil
+    if item.stone then count, stoneId = SK.Stones.Find(item.stone) end
+    if count > 0 and stoneId then
+        plan = { type = "item", item = "item:" .. stoneId }
     else
-        local v = Rows.Resolve(item.variants)
+        local v, name = Rows.Resolve(item.variants)
         if not v then return nil end
-        plan = { type = "spell", spell = v.name }
+        plan = { type = "spell", spell = name, id = v.id }
     end
     if item.demon then
-        local fd = Rows.Resolve(Spells.FEL_DOMINATION)
-        if fd then plan.type2, plan.spell2 = "spell", fd.name end
+        local _, fd = Rows.Resolve(Spells.FEL_DOMINATION)
+        if fd then plan.type2, plan.spell2 = "spell", fd end
     end
     return plan
 end
@@ -96,7 +98,7 @@ local function makeButton(parent, name, item)
     -- ring, the spell icon cut round, and a small dark badge for the count. Drawing only: the secure button is
     -- untouched.
     local Style, C = SK.Style, SK.Style.C
-    b.edge = Style.Disc(b, "BACKGROUND", -3, BTN + 8, GOLD)
+    b.edge = Style.Disc(b, "BACKGROUND", -3, BTN + 16, GOLD, 1, "glow")
     b.edge:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.edge:Hide()
     b.ring = Style.Disc(b, "BACKGROUND", -2, BTN + 2, C.bronze)
@@ -124,6 +126,7 @@ local function makeButton(parent, name, item)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    Style.RoundHighlight(b, BTN)
     buttons[#buttons + 1] = b
     return b
 end
@@ -131,8 +134,8 @@ end
 -- Gold ring colours: full gold while the group is open, a dimmer gold while it is closed.
 local RING_OPEN, RING_SHUT = { 0.91, 0.78, 0.45 }, { 0.62, 0.52, 0.3 }
 
--- The group's round button: gold ring, the group's flat colour and a clean symbol drawn from plain shapes
--- (UI/Style.lua; guesses: the shapes are mine, not the board's art). A plain button: the spell buttons it opens
+-- The group's round button: gold ring, the group's flat colour and the board's symbol (smooth art from Media/), with
+-- a round hover highlight. A plain button: the spell buttons it opens
 -- move only out of combat (see Rows.Apply).
 local function buildGroup(orb, row)
     local Style, C = SK.Style, SK.Style.C
@@ -143,13 +146,8 @@ local function buildGroup(orb, row)
     g.ring:SetPoint("CENTER", g, "CENTER", 0, 0)
     g.fill = Style.Disc(g, "BACKGROUND", -1, CAT, Style.CATEGORY[row.key] or C.orbMid)
     g.fill:SetPoint("CENTER", g, "CENTER", 0, 0)
-    g.glyph = Style.Glyph(g, row.key == "buffs" and "shield" or row.key == "demons" and "horns" or "gem",
-        C.goldText, Style.CATEGORY[row.key] or C.orbMid)
-    if g.SetHighlightTexture then
-        g:SetHighlightTexture(Style.WHITE, "ADD")
-        local hl = g.GetHighlightTexture and g:GetHighlightTexture()
-        if hl and hl.SetAlpha then hl:SetAlpha(0.12) end
-    end
+    g.glyph = Style.Glyph(g, row.key == "buffs" and "shield" or row.key == "demons" and "horns" or "gem", C.goldText)
+    Style.RoundHighlight(g, CAT + 2 * CAT_RING)
     g:SetScript("OnClick", function() Rows.ToggleFold(row.key) end)
     g:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -194,20 +192,26 @@ function Rows.Refresh()
     local C = SK.Style.C
     for _, rf in ipairs(rowList) do
         local c = Rows.IsFolded(rf.key) and RING_SHUT or RING_OPEN
-        rf.cat.ring:SetColorTexture(c[1], c[2], c[3], 1)
+        SK.Style.Paint(rf.cat.ring, c)
     end
-    local stones = Compat.ItemCount(Spells.HEALTHSTONE.id)
+    local stones = SK.Stones.Count("healthstone")
     local family = Compat.PetFamily()
     for _, b in ipairs(buttons) do
-        if b.item.healthstone then
+        if b.item.stone then
             b.count:SetText(stones > 0 and tostring(stones) or "")
             b.badge:SetShown(stones > 0)
             b.badgeRing:SetShown(stones > 0)
         end
+        -- Dimmed, as on the Main board, while the spell lacks a reagent or mana or is on cooldown. Drawing only.
+        local dim = b.plan and b.plan.type == "spell" and b.plan.id and not Compat.IsUsable(b.plan.id)
+        b.dimmed = dim and true or false
+        if b.icon.SetVertexColor then
+            if dim then b.icon:SetVertexColor(0.4, 0.4, 0.4, 1) else b.icon:SetVertexColor(1, 1, 1, 1) end
+        end
         local glow = false
         if b.plan and b:IsShown() then
             -- nil means this client can't list buffs: no glow rather than a glow that is always on
-            if b.item.armor and Compat.HasBuff(b.plan.spell) == false then glow = true end
+            if b.item.armor and Compat.HasBuff(Compat.BaseName(b.plan.spell)) == false then glow = true end
             if b.item.demon and family == b.item.demon then glow = true end
         end
         b.edge:SetShown(glow)
@@ -243,11 +247,12 @@ local function layout()
             local plan = b.plan
             if plan then
                 hasSpell = true
-                local v = Rows.Resolve(b.item.variants) or b.item.variants[1]
+                local v, name = Rows.Resolve(b.item.variants)
+                v = v or b.item.variants[1]
                 -- Icon and attributes are ready even while the group is closed, so opening it later changes only
                 -- the layout.
                 b.icon:SetTexture(Compat.SpellTexture(v.id))
-                b.tipName = v.name
+                b.tipName = (plan.type == "item" and SK.Stones.Get(b.item.stone).title) or name or v.name
                 setAttrs(b, plan)
                 if not folded and visible then
                     placed[#placed + 1] = { b = b, x = x }
@@ -334,11 +339,31 @@ local function dirty()
     return false
 end
 
-local function variantState(v)
-    if not Compat.IsSpellKnown(v.id) then return "not known" end
-    local name = Compat.SpellName(v.id)
-    if name ~= v.name then return "the game calls it " .. (name and ("'" .. name .. "'") or "nothing") end
-    return "ok"
+-- Spells in the spellbook that no row lists, as chat lines of a few names each ("on no row: Life Tap 1454, ..."), so
+-- spells this client has and the lists lack can be found. Empty when the client cannot read its spellbook.
+function Rows.Unlisted()
+    local listed = {}
+    for _, row in ipairs(Spells.ROWS) do
+        for _, item in ipairs(row.items) do
+            for _, v in ipairs(item.variants) do listed[v.name] = true end
+        end
+    end
+    for _, v in ipairs(Spells.FEL_DOMINATION) do listed[v.name] = true end
+    local names, seen = {}, {}
+    for _, sp in ipairs(Compat.SpellBook()) do
+        local base = Compat.BaseName(sp.name)
+        if not listed[base] and not seen[base] then
+            seen[base] = true
+            names[#names + 1] = sp.name .. " " .. sp.id
+        end
+    end
+    local lines = {}
+    if #names == 0 then return lines end
+    lines[1] = "in your spellbook but on no row (" .. #names .. "):"
+    for i = 1, #names, 6 do
+        lines[#lines + 1] = "  " .. table.concat(names, ", ", i, math.min(i + 5, #names))
+    end
+    return lines
 end
 
 -- Lines for /sk rows: which game functions are used, and for each button whether it shows and why not.
@@ -352,13 +377,24 @@ function Rows.Report()
     for _, rf in ipairs(rowList) do
         lines[#lines + 1] = rf.row.title .. (Rows.IsFolded(rf.key) and " (folded):" or ":")
         for _, b in ipairs(rf.buttons) do
-            local parts = {}
+            -- Ranks of one spell in the same state are said once: "Banish [18647/710] not known".
+            local parts, last = {}, nil
             for _, v in ipairs(b.item.variants) do
-                parts[#parts + 1] = v.name .. " [" .. v.id .. "] " .. variantState(v)
+                local state = Compat.SpellState(v)
+                if last and last.name == v.name and last.state == state then
+                    last.ids[#last.ids + 1] = v.id
+                else
+                    last = { name = v.name, state = state, ids = { v.id } }
+                    parts[#parts + 1] = last
+                end
             end
-            lines[#lines + 1] = "  " .. (b.plan and "shown" or "hidden") .. ": " .. table.concat(parts, "; ")
+            for i, p in ipairs(parts) do parts[i] = p.name .. " [" .. table.concat(p.ids, "/") .. "] " .. p.state end
+            local found = b.plan and b.plan.id and Rows.Resolve(b.item.variants)
+            local how = (found and found.byName) and (" (found by name, ID " .. found.id .. ")") or ""
+            lines[#lines + 1] = "  " .. (b.plan and "shown" or "hidden") .. how .. ": " .. table.concat(parts, "; ")
         end
     end
+    for _, line in ipairs(Rows.Unlisted()) do lines[#lines + 1] = line end
     return lines
 end
 
@@ -379,8 +415,16 @@ function SK.BuildRows()
     Rows.Apply()
 end
 
+-- Called by the shared, bundled bag handler (Core/Core.lua): a Healthstone made or used changes the plan.
+function Rows.BagsChanged()
+    if not built then return end
+    if dirty() then Rows.Apply() else Rows.Refresh() end
+end
+
+-- Spells, auras, the pet and cooldowns. Bag updates come through Rows.BagsChanged instead.
 local events = CreateFrame("Frame")
-for _, ev in ipairs({ "SPELLS_CHANGED", "BAG_UPDATE", "UNIT_AURA", "UNIT_PET", "PLAYER_REGEN_ENABLED" }) do
+for _, ev in ipairs({ "SPELLS_CHANGED", "UNIT_AURA", "UNIT_PET", "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN",
+    "SPELL_UPDATE_USABLE" }) do
     events:RegisterEvent(ev)
 end
 events:SetScript("OnEvent", function(_, event, unit)
@@ -390,6 +434,7 @@ events:SetScript("OnEvent", function(_, event, unit)
         return
     end
     if (event == "UNIT_AURA" or event == "UNIT_PET") and unit ~= "player" then return end
+    if event == "SPELLS_CHANGED" then Compat.ForgetSpellBook() end
     if event == "SPELLS_CHANGED" or dirty() then
         Rows.Apply()
     else

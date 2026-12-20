@@ -157,33 +157,58 @@ test("more than six people show six rows and say how many wait", function()
     check(Q.title:GetText():find("1 more waiting", 1, true), "says one waits")
 end)
 
-test("a person added in combat shows, but their Summon button is not set until combat ends", function()
+test("a person who joins in combat is said in chat and added when combat ends; nothing protected changes", function()
     Mock.inCombat = true
     say("123", "Aldrin Holloway")
-    eq(Mock.protectedWrites, 0, "no secure write in combat")
-    check(Q.rows[1]:IsShown(), "row shows")
-    check(Q.rows[1].holder:IsShown() == false, "summon hidden")
-    check(Q.rows[1].wait:IsShown(), "after combat note")
+    eq(Mock.protectedWrites, 0, "the pop-up holds secure buttons: no change in combat")
+    check(not Q.frame:IsShown(), "the pop-up cannot be shown in combat")
+    check(Mock.prints[#Mock.prints]:find("Aldrin Holloway wants a summon", 1, true), "said in chat")
     Mock.inCombat = false
     Mock.Fire("PLAYER_REGEN_ENABLED")
-    check(Q.rows[1].holder:IsShown(), "summon shown after combat")
+    check(Q.frame:IsShown(), "shown after combat")
+    check(Q.rows[1]:IsShown(), "row shown")
     check(macro(Q.rows[1]):find("/target Aldrin Holloway", 1, true), "macro set")
     eq(Mock.protectedWrites, 0)
 end)
 
-test("after a row moves up in combat, its Summon button waits until combat ends", function()
+test("in combat no row changes hands: one who leaves is greyed out, and the rows move up after combat", function()
     say("123", "Ann Ones")
     say("123", "Ben Twos")
     Mock.inCombat = true
     Mock.Click(Q.rows[1].x)
-    eq(Q.rows[1].name:GetText(), "Ben Twos")
-    check(Q.rows[1].holder:IsShown() == false, "old macro for Ann would be wrong: hidden")
-    check(Q.rows[1].wait:IsShown(), "after combat note")
+    eq(Mock.protectedWrites, 0)
+    eq(Q.rows[1].name:GetText(), "Ann Ones", "the row keeps its person, so its Summon is never for someone else")
+    eq(Q.rows[1].info:GetText(), "left the queue")
+    check(macro(Q.rows[1]):find("/target Ann Ones", 1, true), "macro unchanged in combat")
+    eq(Q.rows[2].name:GetText(), "Ben Twos")
     Mock.inCombat = false
     Mock.Fire("PLAYER_REGEN_ENABLED")
+    eq(Q.rows[1].name:GetText(), "Ben Twos", "moved up after combat")
     check(macro(Q.rows[1]):find("/target Ben Twos", 1, true), "now Ben's macro")
-    check(Q.rows[1].holder:IsShown(), "shown")
+    check(not Q.rows[2]:IsShown(), "the second row is hidden")
     eq(Mock.protectedWrites, 0)
+end)
+
+test("a row shows the zone when the game gives one, and the footer the shards and helpers", function()
+    T.StandardBags()
+    SK.Refresh()
+    Mock.group = { { name = "Ann Ones", token = "MAGE" } }
+    C_Map = {
+        GetBestMapForUnit = function(unit) return unit == "party1" and 1453 or nil end,
+        GetMapInfo = function(id) return id == 1453 and { name = "Stormwind City" } or nil end,
+    }
+    say("123", "Ann Ones", "CHAT_MSG_PARTY")
+    C_Map = nil
+    check(Q.rows[1].info:GetText():find("Stormwind City", 1, true), "zone: " .. Q.rows[1].info:GetText())
+    eq(Q.frame.footer:GetText(), "12 shards \194\183 needs 2 helpers at the portal")
+end)
+
+test("Summon reads Summoning... for a while after a click", function()
+    say("123", "Ann Ones")
+    Mock.Click(Q.rows[1].summon)
+    eq(Q.rows[1].summon.label:GetText(), "Summoning...")
+    Mock.Flush(Q.SUMMONING_SECS)
+    eq(Q.rows[1].summon.label:GetText(), "Summon")
 end)
 
 test("the Summon button is a secure unit button, as the spell rows are", function()

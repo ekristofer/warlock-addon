@@ -43,8 +43,8 @@ test("the gem shows grey when the chosen stone is not in the bags", function()
     SK.SetGemStone("firestone")
     eq(gemStatus().state, "none")
     eq(SK.gem.look, "none")
-    check(SK.gem.symbol and #SK.gem.symbol == 6, "the board's gem symbol")
-    local f = SK.gem.fill.texture
+    eq(SK.gem.symbol.kind, "gem", "the board's gem symbol")
+    local f = SK.gem.fill.colour
     check(f[1] < 0.2 and f[2] < 0.2, "a dark fill, not a bright one")
 end)
 
@@ -136,7 +136,8 @@ test("the gem sits on the orb's lower right edge, above the orb and the rows", f
     check(dx > 0 and dy < 0, "lower right of the disc's centre")
     check(math.sqrt(dx * dx + dy * dy) < 65, "on the disc's edge, not off it")
     check(SK.gem:GetFrameLevel() > SK.orb:GetFrameLevel(), "raised above the orb")
-    eq(SK.gem:GetFrameStrata(), "HIGH")
+    eq(SK.gem:GetFrameStrata(), SK.orb:GetFrameStrata(), "the orb's own strata, so other windows cover it")
+    check(SK.Queue.frame:GetFrameStrata() ~= "HIGH", "the summon pop-up too")
     check(SK.gem:IsMouseEnabled(), "takes the mouse")
 end)
 
@@ -155,11 +156,31 @@ test("/sk gem status prints the stone, the spell, whether the gem is shown and w
     SK.Slash("gem status")
     local text = table.concat(Mock.prints, "\n", before + 1, #Mock.prints)
     check(text:find("stone: Soulstone", 1, true), "names the stone")
-    check(text:find("known true", 1, true), "says the spell is known")
+    check(text:find("693 ok", 1, true), "says the spell is known: " .. text)
+    check(text:find("27238 not known", 1, true), "and which ranks are not")
     check(text:find("Create Soulstone", 1, true), "gives the game's name")
     check(text:find("gem shown true", 1, true), "says the gem is shown")
     check(text:find("from the orb's top left", 1, true), "gives the position")
     for i = before + 1, #Mock.prints do
         check(#Mock.prints[i] < 255, "each chat line stays under 255 characters")
     end
+end)
+
+test("a stone is counted from its item link, or by its name when the ID is not in our list", function()
+    Mock.bags[1] = { family = 0, numSlots = 16, items = { { hyperlink = "|Hitem:5232::|h[Minor Soulstone]|h", stackCount = 1 } } }
+    eq(SK.Stones.Count("soulstone"), 1, "ID read from the link")
+    Mock.itemNames[88888] = "Greater Soulstone"
+    Mock.SetBag(2, 0, 16, { { 88888, 1 } })
+    eq(SK.Stones.Count("soulstone"), 2, "and one known only by its name")
+    Mock.itemNames[88889] = "Soulstone Fragment"
+    Mock.SetBag(3, 0, 16, { { 88889, 1 } })
+    eq(SK.Stones.Count("soulstone"), 2, "a name that only starts with the title does not count")
+end)
+
+test("the gem casts the best rank of the create spell this character knows", function()
+    Mock.spells[693] = "Create Soulstone (Minor)"
+    Mock.spells[20756] = "Create Soulstone (Greater)"
+    Mock.Fire("SPELLS_CHANGED")
+    SK.SetGemStone("soulstone")
+    eq(SK.gem:GetAttribute("spell1"), "Create Soulstone (Greater)")
 end)

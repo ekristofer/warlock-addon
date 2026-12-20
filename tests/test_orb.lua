@@ -10,21 +10,28 @@ test("the orb shows the total, and its tooltip the bag and loose counts", functi
     eq(tip[3][2], "7 / max " .. SK.db.limit)
 end)
 
-test("the orb refreshes when the bags change", function()
+test("the orb refreshes when the bags change, once for a burst of bag updates", function()
     T.StandardBags()
     SK.Refresh()
     Mock.SetBag(0, 0, 16, { { 6265, 2 } })
-    Mock.Fire("BAG_UPDATE", 0)
-    eq(SK.orb.total:GetText(), "7")
+    local scans = 0
+    local scan = SK.Shards.Scan
+    SK.Shards.Scan = function(...) scans = scans + 1 return scan(...) end
+    for bag = 0, 4 do Mock.Fire("BAG_UPDATE", bag) end
+    eq(SK.orb.total:GetText(), "12", "not yet: the updates are bundled")
+    Mock.Flush(SK.BAG_DELAY)
+    SK.Shards.Scan = scan
+    eq(SK.orb.total:GetText(), "7", "read once the burst is over")
+    eq(scans, 1, "five bag updates, one scan")
 end)
 
-test("over the limit: the count turns red and Delete shows the extra", function()
+test("over the limit: the count turns red and Delete says one goes per click", function()
     T.StandardBags()
     SK.SetLimit(4)
     local r, g = SK.orb.total:GetTextColor()
     check(r > 0.9 and g < 0.5, "count is red")
     check(SK.orb.delete:IsShown(), "delete button shown")
-    eq(SK.orb.delete.text, "Delete 3 shards")
+    eq(SK.orb.delete.text, "Delete 1 of 3")
 end)
 
 test("one extra shard is said in the singular", function()
@@ -41,15 +48,60 @@ test("at or under the limit: count is white and no Delete button", function()
     check(not SK.orb.delete:IsShown(), "no delete button")
 end)
 
-test("clicking Delete removes the extra and hides the button", function()
+test("a click deletes one shard, which counts once the next bag update confirms it", function()
     T.StandardBags()
     SK.SetLimit(4)
     Mock.Click(SK.orb.delete)
-    Mock.Flush(60)
-    eq(Mock.deleted, 3, "game deleted three, one at a time")
-    eq(SK.orb.total:GetText(), "9", "total after delete")
+    eq(Mock.deleted, 1, "one delete per click")
+    eq(SK.orb.delete.text, "Deleting...", "waits for the bags")
+    check(not SK.orb.delete:IsEnabled(), "a second click waits too")
+    Mock.Click(SK.orb.delete)
+    eq(Mock.deleted, 1, "nothing more while waiting")
+    T.Bags()
+    check(SK.orb.delete:IsEnabled(), "confirmed: ready for the next click")
+    eq(SK.orb.delete.text, "Delete 1 of 2")
+    eq(SK.orb.total:GetText(), "11")
+end)
+
+test("three clicks remove three extra shards and hide the button", function()
+    T.StandardBags()
+    SK.SetLimit(4)
+    for _ = 1, 3 do
+        Mock.Click(SK.orb.delete)
+        T.Bags()
+    end
+    eq(Mock.deleted, 3)
+    eq(SK.orb.total:GetText(), "9", "total after the deletes")
     check(not SK.orb.delete:IsShown(), "button hidden again")
-    check(Mock.prints[#Mock.prints]:find("deleted 3 loose shards"), "message in chat")
+    check(Mock.prints[#Mock.prints]:find("back at your limit (4)", 1, true), "said once at the end: " .. Mock.prints[#Mock.prints])
+    eq(SK.orb.total:GetText(), "9")
+    eq(SK.Shards.Scan().soul, 5, "the soul bag is untouched")
+end)
+
+test("a delete the bags never confirm is said in chat, and the button is back", function()
+    T.StandardBags()
+    SK.SetLimit(4)
+    -- The game takes the pick-up and the delete but the bags do not change (as if the server refused it).
+    local split = C_Container.SplitContainerItem
+    C_Container.SplitContainerItem = function() Mock.cursor = { itemID = 6265, count = 1 } end
+    Mock.Click(SK.orb.delete)
+    C_Container.SplitContainerItem = split
+    T.Bags()
+    check(not SK.orb.delete:IsEnabled(), "a bag update without the change keeps waiting")
+    Mock.Flush(SK.Shards.CONFIRM_SECS)
+    check(Mock.prints[#Mock.prints]:find("did not delete the shard", 1, true), "honest message")
+    eq(SK.orb.total:GetText(), "12", "count matches the bags")
+    check(SK.orb.delete:IsEnabled(), "enabled again")
+    eq(SK.orb.delete.text, "Delete 1 of 3")
+end)
+
+test("a delete with no bag update at all is checked by a rescan after a moment", function()
+    T.StandardBags()
+    SK.SetLimit(4)
+    Mock.Click(SK.orb.delete)
+    Mock.Flush(SK.Shards.CONFIRM_SECS)
+    check(SK.orb.delete:IsEnabled(), "ready again")
+    eq(SK.orb.delete.text, "Delete 1 of 2", "the rescan saw the shard gone")
 end)
 
 test("Delete is disabled in combat, and a click there deletes nothing", function()
@@ -73,26 +125,13 @@ test("leaving combat enables Delete again", function()
     check(SK.orb.delete:IsEnabled(), "enabled out of combat")
 end)
 
-test("the button shows what is left while the queue runs", function()
+test("an item on the cursor stops the delete and says why", function()
     T.StandardBags()
     SK.SetLimit(4)
+    Mock.cursor = { itemID = 2589, count = 1 }
     Mock.Click(SK.orb.delete)
-    eq(SK.orb.delete.text, "Deleting... 2 left", "label during the queue")
-    check(not SK.orb.delete:IsEnabled(), "disabled while deleting")
-    Mock.Flush(60)
-    check(SK.orb.delete:IsShown() == false, "gone when done")
-end)
-
-test("a game that refuses later deletes: the chat says how many went, and the button is back", function()
-    Mock.pickupLimit = 1
-    T.StandardBags()
-    SK.SetLimit(4)
-    Mock.Click(SK.orb.delete)
-    Mock.Flush(60)
-    check(Mock.prints[#Mock.prints]:find("stopped: the game did not confirm the next delete. deleted 1 loose shard"), "honest message")
-    eq(SK.orb.total:GetText(), "11", "count matches the bags")
-    check(SK.orb.delete:IsShown(), "button still there to try again")
-    check(SK.orb.delete:IsEnabled(), "enabled again")
+    eq(Mock.deleted, 0)
+    check(Mock.prints[#Mock.prints]:find("cursor", 1, true), "says why")
 end)
 
 test("a click in combat says so in chat", function()
@@ -139,4 +178,35 @@ test("/sk hide and show; /sk reset puts the orb back in the centre", function()
     SlashCmdList.SHARDKEEPER("reset")
     eq(SK.db.pos, nil, "saved place cleared")
     eq(SK.orb:GetPoint(1), "CENTER", "back at the centre")
+end)
+
+test("/sk hide and show in combat wait until combat ends, and touch nothing protected", function()
+    Mock.inCombat = true
+    SlashCmdList.SHARDKEEPER("hide")
+    eq(Mock.protectedWrites, 0, "the orb holds secure buttons: no change in combat")
+    check(SK.orb:IsShown(), "still shown in combat")
+    eq(SK.db.shown, false, "the choice is saved")
+    check(Mock.prints[#Mock.prints]:find("hides when combat ends", 1, true), "says so")
+    Mock.inCombat = false
+    Mock.Fire("PLAYER_REGEN_ENABLED")
+    check(not SK.orb:IsShown(), "hidden after combat")
+end)
+
+test("/sk reset in combat waits until combat ends", function()
+    Mock.Drag(SK.orb, "TOPLEFT", UIParent, "TOPLEFT", 50, -50)
+    Mock.inCombat = true
+    SlashCmdList.SHARDKEEPER("reset")
+    eq(Mock.protectedWrites, 0)
+    eq(SK.orb:GetPoint(1), "TOPLEFT", "not moved in combat")
+    Mock.inCombat = false
+    Mock.Fire("PLAYER_REGEN_ENABLED")
+    eq(SK.orb:GetPoint(1), "CENTER", "moved when combat ends")
+end)
+
+test("dragging the orb in combat does not start a move", function()
+    SK.db.lock = false
+    Mock.inCombat = true
+    SK.orb.scripts.OnDragStart(SK.orb)
+    eq(SK.orb.moving, nil, "no move")
+    eq(Mock.protectedWrites, 0)
 end)

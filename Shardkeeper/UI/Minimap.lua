@@ -1,5 +1,7 @@
--- The minimap button: a small square on the minimap's edge that opens the settings. It is our own frame, with no
--- library. GUESS: its place on the edge (ANGLE) and its size; check both in game.
+-- The minimap button: a small round button on the minimap's edge, with the addon's icon (a little shard orb,
+-- Media/Icon.tga), that opens the settings. It is our own frame, with no library. The addon compartment entry (the
+-- addons button by the minimap, on clients that have one) does the same: Shardkeeper_OnAddonCompartmentClick in the TOC.
+-- GUESS: its place on the edge (ANGLE), its size, and that the .tga loads on WoW Forever; check all three in game.
 
 local ADDON, ns = ...
 local SK = ns.SK
@@ -24,22 +26,29 @@ function SK.BuildMinimap()
     local rad = math.rad(ANGLE)
     b:SetPoint("CENTER", Minimap, "CENTER", math.cos(rad) * RADIUS, math.sin(rad) * RADIUS)
 
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints(b)
-    b.bg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
-    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
-    b.label:SetText("SK")
+    -- Round, as the other buttons: a dark disc under the icon, which is already round with its own gold rim.
+    b.bg = SK.Style.Disc(b, "BACKGROUND", 0, SIZE, SK.Style.C.ink)
+    b.bg:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints(b)
+    SK.Style.Art(b.icon, SK.ICON)
+    SK.Style.RoundHighlight(b)
 
     b:SetScript("OnClick", function() SK.ToggleSettings() end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Shardkeeper")
         GameTooltip:AddLine("Click: settings", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("/sk help for commands", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     SK.minimap = b
     return b
+end
+
+-- The addon compartment (the addons button by the minimap), named in the TOC. Opens or closes the settings.
+function Shardkeeper_OnAddonCompartmentClick()
+    if SK.ToggleSettings then SK.ToggleSettings() end
 end

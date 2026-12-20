@@ -48,20 +48,20 @@ test("old client: the global functions work the same way", function()
     Mock.auras = { "Fel Armor" }
     Mock.Fire("UNIT_AURA", "player")
     check(not armour.edge:IsShown(), "no glow once the buff is up (UnitBuff)")
-    Mock.items[5512] = 4
+    T.Healthstones(4)
     known({ [6201] = "Create Healthstone" })
-    eq(button("utility", 6201).count:GetText(), "4", "count from GetItemCount")
+    eq(button("utility", 6201).count:GetText(), "4", "count from the bags")
 end)
 
-test("modern client: armour glow and Healthstone count use C_UnitAuras and C_Item", function()
+test("modern client: armour glow uses C_UnitAuras, the Healthstone count the bags", function()
     known({ [28176] = "Fel Armor", [6201] = "Create Healthstone" })
     local armour = button("buffs", 28176)
     check(armour.edge:IsShown(), "glows with no buff")
     Mock.auras = { "Unending Breath", "Fel Armor" }
     Mock.Fire("UNIT_AURA", "player")
     check(not armour.edge:IsShown(), "no glow with the buff up")
-    Mock.items[5512] = 2
-    Mock.Fire("BAG_UPDATE", 0)
+    T.Healthstones(2)
+    T.Bags()
     eq(button("utility", 6201).count:GetText(), "2")
 end)
 
@@ -85,15 +85,19 @@ test("no way to list buffs: the armour does not glow forever", function()
     check(not button("buffs", 28176).edge:IsShown(), "no glow without a way to check")
 end)
 
-test("spell known: falls back from IsSpellKnown to C_SpellBook to IsPlayerSpell", function()
+test("spell known: C_SpellBook is asked first, and the older functions after it", function()
     Mock.UseBareApi()
     eq(Compat.IsSpellKnown(688), false, "nothing to ask")
-    IsPlayerSpell = function(id) return id == 688 end
-    eq(Compat.IsSpellKnown(688), true, "IsPlayerSpell")
-    C_SpellBook = { IsSpellKnown = function() return false end }
-    eq(Compat.IsSpellKnown(688), false, "C_SpellBook wins over IsPlayerSpell")
-    IsSpellKnown = function() return true end
-    eq(Compat.IsSpellKnown(688), true, "IsSpellKnown wins over both")
+    local asked = {}
+    C_SpellBook = { IsSpellKnown = function() asked[#asked + 1] = "C_SpellBook" return false end }
+    IsSpellKnown = function() asked[#asked + 1] = "IsSpellKnown" return false end
+    IsPlayerSpell = function(id) asked[#asked + 1] = "IsPlayerSpell" return id == 688 end
+    eq(Compat.IsSpellKnown(688), true, "IsPlayerSpell finds it when the others say no")
+    eq(table.concat(asked, ","), "C_SpellBook,IsSpellKnown,IsPlayerSpell", "the namespaced function first")
+    asked = {}
+    C_SpellBook = { IsSpellKnown = function() asked[#asked + 1] = "C_SpellBook" return true end }
+    eq(Compat.IsSpellKnown(1), true)
+    eq(table.concat(asked, ","), "C_SpellBook", "a yes from C_SpellBook ends the lookup")
 end)
 
 test("a wrong ID (the game has no such spell) hides the button on the modern client", function()

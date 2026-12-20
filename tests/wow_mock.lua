@@ -67,8 +67,10 @@ end
 
 -- Secure frames (SecureActionButtonTemplate, SecureUnitButtonTemplate) may not be changed in combat: the game blocks those calls, so
 -- the mock counts them in Mock.protectedWrites and the tests check that none happened.
+-- A frame that holds secure buttons (the orb, the rows frame) is protected too: moving, showing or hiding it in combat
+-- is refused the same way, so those count as well.
 local function guard(self)
-    if Mock.inCombat and type(self.template) == "string" and self.template:find("Secure") then
+    if Mock.inCombat and ((type(self.template) == "string" and self.template:find("Secure")) or self.hasSecure) then
         Mock.protectedWrites = Mock.protectedWrites + 1
     end
 end
@@ -80,7 +82,7 @@ function Obj:GetParent() return self.parent end
 function Obj:SetAttribute(k, v) guard(self) self.attrs = self.attrs or {} self.attrs[k] = v end
 function Obj:GetAttribute(k) return self.attrs and self.attrs[k] end
 function Obj:RegisterForClicks() end
-function Obj:SetTexture(t) self.tex = t end
+function Obj:SetTexture(t, _, _, filter) self.tex = t self.filter = filter end
 function Obj:IsShown() return self.shown end
 function Obj:IsVisible() return self.shown end
 function Obj:SetText(t) self.text = t end
@@ -141,7 +143,7 @@ function Obj:IsMovable() return self.movable end
 function Obj:SetClampedToScreen() end
 function Obj:EnableMouse(on) self.mouse = (on ~= false) end
 function Obj:IsMouseEnabled() return self.mouse == true end
-function Obj:StartMoving() self.moving = true end
+function Obj:StartMoving() guard(self) self.moving = true end
 function Obj:StopMovingOrSizing() end
 function Obj:SetChecked(v) self.checked = v and true or false end
 function Obj:GetChecked() return self.checked == true end
@@ -165,7 +167,13 @@ function Obj:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
 function Obj:SetJustifyH() end
 function Obj:SetRotation(r) self.rotation = r end
 function Obj:SetWordWrap() end
-function Obj:SetHighlightTexture(path) self.highlight = newObject("Texture", nil, self) self.highlight.tex = path end
+function Obj:SetHighlightTexture(path)
+    if type(path) == "table" then self.highlight = path return end
+    self.highlight = newObject("Texture", nil, self)
+    self.highlight.tex = path
+end
+function Obj:SetBlendMode(m) self.blend = m end
+function Obj:SetClipsChildren(v) self.clips = v end
 function Obj:GetHighlightTexture() return self.highlight end
 function Obj:CreateMaskTexture() return newObject("Texture", nil, self) end
 function Obj:AddMaskTexture(m) self.masks = self.masks or {} self.masks[#self.masks + 1] = m end
@@ -280,6 +288,9 @@ function Mock.Reset()
     Mock.playerName = "Ada Lovelace"
     Mock.sent = {}
     Mock.itemNames = {}
+    Mock.unusable = {}  -- spell ID -> true when the spell lacks a reagent or mana (C_Spell.IsSpellUsable says no)
+    Mock.cooldowns = {} -- spell ID -> seconds of cooldown running
+    Mock.book = nil     -- the spellbook as { {name, id}, ... }; nil leaves the spellbook functions out
     Mock.shift, Mock.mouseOver = false, nil
     Mock.UseModernApi()
 end
@@ -301,13 +312,34 @@ end
 function Mock.UseModernApi()
     clearApi()
     C_Spell = {
+        -- By ID, or by name (as the game allows for spells the character knows).
         GetSpellInfo = function(id)
+            if type(id) == "string" then
+                for sid, n in pairs(Mock.spells) do
+                    if n == id then return { name = n, spellID = sid } end
+                end
+                return nil
+            end
             local name = Mock.spells[id]
             if name then return { name = name, spellID = id } end
+        end,
+        IsSpellUsable = function(id) return not Mock.unusable[id] end,
+        GetSpellCooldown = function(id)
+            local cd = Mock.cooldowns[id]
+            return { startTime = cd and 1 or 0, duration = cd or 0, isEnabled = true }
         end,
         GetSpellTexture = function(id) return "spell-" .. tostring(id) end,
     }
     C_SpellBook = { IsSpellKnown = function(id) return Mock.spells[id] ~= nil end }
+    -- The spellbook, as one skill line, only when a test sets Mock.book.
+    C_SpellBook.GetNumSpellBookSkillLines = function() return Mock.book and 1 or 0 end
+    C_SpellBook.GetSpellBookSkillLineInfo = function()
+        return { name = "Warlock", itemIndexOffset = 0, numSpellBookItems = Mock.book and #Mock.book or 0 }
+    end
+    C_SpellBook.GetSpellBookItemInfo = function(i)
+        local e = Mock.book and Mock.book[i]
+        if e then return { name = e[1], spellID = e[2] } end
+    end
     C_UnitAuras = {
         GetAuraDataByIndex = function(unit, i)
             local name = unit == "player" and Mock.auras[i]
@@ -381,7 +413,7 @@ C_Container = {
         local b = Mock.bags[bag]
         local it = b and b.items[slot]
         if not it then return nil end
-        return { itemID = it.itemID, stackCount = it.stackCount }
+        return { itemID = it.itemID, stackCount = it.stackCount, hyperlink = it.hyperlink }
     end,
     -- Picks up a whole stack onto the cursor (only when the cursor is empty).
     PickupContainerItem = function(bag, slot)

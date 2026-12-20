@@ -5,3 +5,6 @@ Thumbs.db
 # Build output
 *.zip
 dist/
+
+# Python cache from the test runner
+__pycache__/

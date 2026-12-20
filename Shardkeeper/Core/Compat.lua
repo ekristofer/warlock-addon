@@ -24,12 +24,160 @@ function Compat.SpellTexture(id)
     return nil
 end
 
--- Whether the character knows the spell. False when this client has no way to ask.
+-- Whether the character knows the spell. The namespaced function is asked first; when it says no (or is missing)
+-- the older ones are asked too, so a client where one of them is incomplete still finds the spell. False when this
+-- client has no way to ask.
 function Compat.IsSpellKnown(id)
-    if IsSpellKnown then return IsSpellKnown(id) and true or false end
-    if C_SpellBook and C_SpellBook.IsSpellKnown then return C_SpellBook.IsSpellKnown(id) and true or false end
-    if IsPlayerSpell then return IsPlayerSpell(id) and true or false end
+    if C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id) then return true end
+    if IsSpellKnown and IsSpellKnown(id) then return true end
+    if IsPlayerSpell and IsPlayerSpell(id) then return true end
     return false
+end
+
+-- A spell name without a rank or quality in brackets at the end: "Create Healthstone (Major)" and
+-- "Shadow Ward (Rank 3)" become "Create Healthstone" and "Shadow Ward". Older clients name the stone spells this way.
+function Compat.BaseName(name)
+    if type(name) ~= "string" then return nil end
+    return (name:gsub("%s*%b()%s*$", ""))
+end
+
+-- The game's name for a listed spell { id, name } when the character knows it and the game's name matches the list
+-- (with or without a rank in brackets). Nil otherwise. The rows, the gem and the stones all check spells this way.
+function Compat.KnownName(v)
+    if not v or not Compat.IsSpellKnown(v.id) then return nil end
+    local name = Compat.SpellName(v.id)
+    if name and (name == v.name or Compat.BaseName(name) == v.name) then return name end
+    return nil
+end
+
+-- The spells in the character's spellbook, as { name, id }, read with whichever spellbook functions this client has.
+-- Empty when it has none. Read once and kept until the spells change (Compat.ForgetSpellBook, on SPELLS_CHANGED).
+local book
+function Compat.ForgetSpellBook()
+    book = nil
+end
+
+function Compat.SpellBook()
+    if book then return book end
+    local list = {}
+    book = list
+    local function add(name, id)
+        if name and id then list[#list + 1] = { name = name, id = id } end
+    end
+    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo
+        and C_SpellBook.GetSpellBookItemInfo then
+        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        for line = 1, C_SpellBook.GetNumSpellBookSkillLines() or 0 do
+            local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+            if info then
+                local first = (info.itemIndexOffset or 0) + 1
+                for i = first, first + (info.numSpellBookItems or 0) - 1 do
+                    local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
+                    if type(item) == "table" then add(item.name, item.spellID or item.actionID) end
+                end
+            end
+        end
+    elseif GetNumSpellTabs and GetSpellTabInfo then
+        for tab = 1, GetNumSpellTabs() or 0 do
+            local _, _, offset, count = GetSpellTabInfo(tab)
+            for i = (offset or 0) + 1, (offset or 0) + (count or 0) do
+                local name, id
+                if GetSpellBookItemName then name = GetSpellBookItemName(i, "spell") end
+                if GetSpellBookItemInfo then
+                    local _, sid = GetSpellBookItemInfo(i, "spell")
+                    id = sid
+                end
+                add(name, id)
+            end
+        end
+    end
+    return list
+end
+
+-- The ID of a known spell with this name (or this name plus a rank in brackets), found by the name alone: the game's
+-- lookup by name first, then the spellbook. For spells whose IDs on this client are not in our lists (WoW Forever has
+-- some the old lists lack). Nil when the character does not have it.
+function Compat.SpellIdByName(name)
+    if not name then return nil end
+    local id
+    if C_Spell and C_Spell.GetSpellInfo then
+        local info = C_Spell.GetSpellInfo(name)
+        id = type(info) == "table" and info.spellID or nil
+    elseif GetSpellInfo then
+        id = select(7, GetSpellInfo(name))
+    end
+    if id and Compat.IsSpellKnown(id) then return id end
+    for _, s in ipairs(Compat.SpellBook()) do
+        if s.name == name or Compat.BaseName(s.name) == name then return s.id end
+    end
+    return nil
+end
+
+-- The first variant in the list that KnownName accepts, and the game's name for it. Lists are written highest rank
+-- first, so the best known rank wins. When no listed ID is known, each name in the list is looked up by name
+-- (SpellIdByName), so a spell this client files under another ID still gets its button; the variant returned then
+-- carries the ID the game gave and byName = true.
+function Compat.Resolve(variants)
+    for _, v in ipairs(variants or {}) do
+        local name = Compat.KnownName(v)
+        if name then return v, name end
+    end
+    local tried = {}
+    for _, v in ipairs(variants or {}) do
+        if not tried[v.name] then
+            tried[v.name] = true
+            local id = Compat.SpellIdByName(v.name)
+            if id then
+                local found = { id = id, name = v.name, byName = true }
+                local name = Compat.KnownName(found)
+                if name then return found, name end
+            end
+        end
+    end
+    return nil
+end
+
+-- Why a listed spell is shown or not, for /sk rows: "ok", "not known" or what the game calls it instead.
+function Compat.SpellState(v)
+    if not Compat.IsSpellKnown(v.id) then return "not known" end
+    if Compat.KnownName(v) then return "ok" end
+    local name = Compat.SpellName(v.id)
+    return "the game calls it " .. (name and ("'" .. name .. "'") or "nothing")
+end
+
+-- Whether a spell can be cast now: false when it lacks a reagent or mana, or is on a cooldown longer than the global
+-- one. True when this client cannot tell, so nothing is dimmed by mistake.
+function Compat.IsUsable(id)
+    local usable
+    if C_Spell and C_Spell.IsSpellUsable then
+        usable = C_Spell.IsSpellUsable(id)
+    elseif IsUsableSpell then
+        usable = IsUsableSpell(id)
+    else
+        usable = true
+    end
+    if not usable then return false end
+    local start, duration
+    if C_Spell and C_Spell.GetSpellCooldown then
+        local cd = C_Spell.GetSpellCooldown(id)
+        if type(cd) == "table" then start, duration = cd.startTime, cd.duration end
+    elseif GetSpellCooldown then
+        start, duration = GetSpellCooldown(id)
+    end
+    if start and duration and start > 0 and duration > 1.5 then return false end
+    return true
+end
+
+-- The game's name for an item, or nil while the client has not loaded it.
+local itemNames = {}
+function Compat.ItemName(id)
+    if not id then return nil end
+    if itemNames[id] then return itemNames[id] end
+    local name
+    if C_Item and C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(id) end
+    if not name and GetItemInfo then name = GetItemInfo(id) end
+    if name then itemNames[id] = name end
+    return name
 end
 
 -- True or false when the player has a buff with this name; nil when this client has no way to look.
@@ -76,8 +224,10 @@ function Compat.Report()
     end
     return {
         "spell names: " .. pick(C_Spell and C_Spell.GetSpellInfo, "C_Spell.GetSpellInfo", GetSpellInfo, "GetSpellInfo"),
-        "spell known: " .. pick(IsSpellKnown, "IsSpellKnown", C_SpellBook and C_SpellBook.IsSpellKnown,
-            "C_SpellBook.IsSpellKnown", IsPlayerSpell, "IsPlayerSpell"),
+        "spell known: " .. pick(C_SpellBook and C_SpellBook.IsSpellKnown, "C_SpellBook.IsSpellKnown",
+            IsSpellKnown, "IsSpellKnown", IsPlayerSpell, "IsPlayerSpell"),
+        "usable and cooldown: " .. pick(C_Spell and C_Spell.IsSpellUsable, "C_Spell.IsSpellUsable", IsUsableSpell,
+            "IsUsableSpell"),
         "buffs: " .. pick(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex, "C_UnitAuras.GetAuraDataByIndex",
             UnitBuff, "UnitBuff"),
         "item counts: " .. pick(C_Item and C_Item.GetItemCount, "C_Item.GetItemCount", GetItemCount, "GetItemCount"),

@@ -7,11 +7,11 @@ local SK = ns.SK
 local Shards = SK.Shards
 
 local SIZE = 120
--- The ring is 120 thin radial segments round the rim (close enough to a smooth arc): the lit ones, from the top and
--- clockwise, show how full the soul bags are. As on the board it runs right out to the edge and is thin (a 25th of the
--- orb), with a thin dark line inside it and then the purple core.
-local SEGS, SEG_W, SEG_H, RING_R = 120, 3.6, 5, 57.5
-local INNER, CORE = 110, 105 -- the dark line's and the core's diameters
+-- The ring runs right out to the edge and is thin (55 to 60 from the centre), as on the board, with a thin dark line
+-- inside it and then the purple core. Its lit part, from the top and clockwise, shows how full the soul bags are. It is
+-- drawn from the shipped ring art (Media/Ring, RingHalf): a dim full ring, and two turned half rings, each seen
+-- through one half of the orb (a frame that clips its children), which together light any part of the circle smoothly.
+local INNER, CORE = 110, 106 -- the dark line's and the core's diameters (whole pixels)
 local STONE_H, FOOT_H = 30, 24 -- under the disc: the soulstone lines, then the Delete button (only when over the limit)
 local HEIGHT = SIZE + 6 + STONE_H + 6 + FOOT_H
 local RED = { 1, 0.25, 0.25 }
@@ -72,6 +72,9 @@ function SK.BuildOrb()
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         SK.SavePosition(self)
+        local pos = SK.db.pos
+        self:ClearAllPoints()
+        self:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
     end)
     f:SetScript("OnEnter", function(self)
         SK.UpdateFade()
@@ -99,22 +102,28 @@ function SK.BuildOrb()
     -- core, a soft radial gradient lit from the upper left as on the board. Under it: the soulstone lines and, only when
     -- loose shards are over the limit, the Delete button. Nothing else: the counts are in the tooltip.
     local Style, C = SK.Style, SK.Style.C
-    f.rim = Style.Disc(f, "BACKGROUND", -4, SIZE, C.ringOff)
+    f.rim = Style.Disc(f, "BACKGROUND", -4, SIZE, C.ringOff, 1, "ring")
     f.rim:SetPoint("TOP", f, "TOP", 0, 0)
-    f.segs = {}
-    for i = 1, SEGS do
-        local a = math.rad(90 - (i - 1) * 360 / SEGS) -- the first segment at the top, clockwise
-        local t = f:CreateTexture(nil, "BACKGROUND", nil, -3)
-        t:SetSize(SEG_W, SEG_H)
-        t:SetColorTexture(C.ringOff[1], C.ringOff[2], C.ringOff[3], 1)
-        t:SetPoint("CENTER", f.rim, "CENTER", math.cos(a) * RING_R, math.sin(a) * RING_R)
-        if t.SetRotation then t:SetRotation(a - math.rad(90)) end
-        f.segs[i] = t
+    -- The lit part: a half ring in each half of the orb, clipped to that half and turned (SK.UpdateRing).
+    f.halves = {}
+    for i, side in ipairs({ "right", "left" }) do
+        local clip = CreateFrame("Frame", nil, f)
+        clip:SetSize(SIZE / 2, SIZE)
+        clip:SetPoint("TOPLEFT", f, "TOPLEFT", side == "right" and SIZE / 2 or 0, 0)
+        if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+        local t = Style.Disc(clip, "BACKGROUND", 0, SIZE, C.ringOn, 1, "ringHalf")
+        t:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
+        t:Hide()
+        f.halves[i] = t
     end
+    f.canClip = f.halves[1]:GetParent().SetClipsChildren ~= nil and f.halves[1].SetRotation ~= nil
     f.disc = Style.Disc(f, "BACKGROUND", -2, INNER, C.edge)
     f.disc:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
-    f.glow = Style.Gradient(f, "BORDER", f.rim, CORE, C.orbLight, C.orbMid, C.orbDark, 14)
-    f.core = f.glow[1]
+    -- The core: the board's radial gradient, pre-drawn smooth in Media/Core with its own colours.
+    f.core = f:CreateTexture(nil, "BORDER")
+    f.core:SetSize(CORE, CORE)
+    Style.Art(f.core, "core")
+    f.core:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
 
     f.total = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     if f.total.SetFont and STANDARD_TEXT_FONT then f.total:SetFont(STANDARD_TEXT_FONT, 40, "") end
@@ -163,29 +172,42 @@ end
 
 function SK.SavePosition(f)
     local point, _, relPoint, x, y = f:GetPoint()
-    SK.db.pos = { point = point, relPoint = relPoint, x = x, y = y }
+    -- Whole pixels, so the orb and everything on it stays on the pixel grid.
+    SK.db.pos = { point = point, relPoint = relPoint, x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
 end
 
--- Room for shards in the soul bags, for the ring. Zero when there is no soul bag.
-local function soulCapacity()
-    local n = 0
-    for _, bag in ipairs(Shards.Bags()) do
-        local _, family = C_Container.GetContainerNumFreeSlots(bag)
-        if Shards.IsSoulBag(family) then n = n + (C_Container.GetContainerNumSlots(bag) or 0) end
-    end
-    return n
-end
-
--- Lights the ring: the share of the soul bags that is full, rounded to a segment. Drawing only.
+-- Lights the ring: the share of the soul bags that is full, from the top and clockwise. Drawing only. Each half ring
+-- shows its arc on the right of the circle; turned clockwise by (angle - 180) degrees and seen only through its half
+-- of the orb, the right one lights 0 to angle (up to half full) and the left one 180 to angle (past half full).
+-- Without clipping or turning on this client the whole ring brightens with the share instead.
 function SK.UpdateRing(orb, soul, capacity)
-    local lit = 0
-    if capacity > 0 then lit = math.min(SEGS, math.floor(soul / capacity * SEGS + 0.5)) end
-    local C = SK.Style.C
-    for i, t in ipairs(orb.segs) do
-        local c = i <= lit and C.ringOn or C.ringOff
-        t:SetColorTexture(c[1], c[2], c[3], 1)
+    local share = 0
+    if capacity > 0 then share = math.max(0, math.min(1, soul / capacity)) end
+    orb.fill = share
+    local right, left = orb.halves[1], orb.halves[2]
+    if not orb.canClip then
+        local a, b = SK.Style.C.ringOff, SK.Style.C.ringOn
+        SK.Style.Paint(orb.rim, { a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share, a[3] + (b[3] - a[3]) * share })
+        right:Hide()
+        left:Hide()
+        return
     end
-    orb.lit = lit
+    local angle = share * 360
+    local function turn(t, deg)
+        t:SetRotation(-math.rad(deg)) -- the game turns counter-clockwise for a positive angle
+        t.turned = deg
+        t:Show()
+    end
+    if share <= 0 then
+        right:Hide()
+        left:Hide()
+    elseif share <= 0.5 then
+        turn(right, angle - 180)
+        left:Hide()
+    else
+        turn(right, 0)
+        turn(left, math.min(angle, 360) - 180)
+    end
 end
 
 -- Redraws the orb from the bags. Returns the scan and the number of loose shards over the limit.
@@ -198,7 +220,7 @@ function SK.Refresh()
 
     SK.lastScan = scan
     orb.total:SetText(tostring(scan.total))
-    SK.UpdateRing(orb, scan.soul, soulCapacity())
+    SK.UpdateRing(orb, scan.soul, scan.room)
 
     -- Under the warning level the total is amber. Over the limit it is red, which wins.
     local low = delete.warn and scan.total < delete.warnBelow
@@ -215,32 +237,38 @@ function SK.Refresh()
         orb.total:SetTextColor(unpack(WHITE))
     end
 
+    -- One shard goes per click (the game lets one delete through per click), so the button says so: "Delete 1 of 3".
     local armed = SK.deleteArmedAt and (time() - SK.deleteArmedAt) < CONFIRM_SECS
+    local waiting = Shards.IsWaiting()
     if extra > 0 and delete.button then
-        if Shards.IsQueueing() then
-            orb.delete:SetText("Deleting... " .. extra .. " left")
+        if waiting then
+            orb.delete:SetText("Deleting...")
         elseif armed then
-            orb.delete:SetText("Really delete " .. extra .. "?")
+            orb.delete:SetText("Really delete?")
+        elseif extra == 1 then
+            orb.delete:SetText("Delete 1 shard")
         else
-            orb.delete:SetText("Delete " .. plural(extra, "shard"))
+            orb.delete:SetText("Delete 1 of " .. extra)
         end
         orb.delete:Show()
     else
         orb.delete:Hide()
     end
-    orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not Shards.IsQueueing())
+    orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not waiting)
     if SK.UpdateGem then SK.UpdateGem() end
     SK.UpdateFade()
     return scan, extra
 end
 
--- Starts the queue that removes the extra loose shards, one confirmed delete per step. Only the
--- deletes the bags confirm are reported. With "ask before deleting" on, the first click only asks.
+-- Deletes one extra loose shard per click. The bags confirm it on the next bag update (Shards.Confirm); until then the
+-- button says "Deleting..." and does nothing. With "ask before deleting" on, the first click only asks.
 function SK.DeleteClicked()
     if InCombatLockdown() then
         SK.Print("can't delete shards in combat")
         return
     end
+    local scan = Shards.Scan()
+    if Shards.Excess(scan, SK.db.limit) <= 0 then return SK.Refresh() end
     if SK.db.delete.confirm then
         local armed = SK.deleteArmedAt and (time() - SK.deleteArmedAt) < CONFIRM_SECS
         if not armed then
@@ -251,26 +279,24 @@ function SK.DeleteClicked()
             end
             return
         end
-        SK.deleteArmedAt = nil
     end
-    local started = Shards.StartQueue(
-        function() return SK.db.limit end,
-        function() SK.Refresh() end,
-        function(removed, reason)
-            SK.Refresh()
-            if reason == "done" or reason == "none" then
-                if removed > 0 then SK.Print("deleted " .. plural(removed, "loose shard")) end
-            elseif reason == "combat" then
-                SK.Print("stopped: combat started. deleted " .. plural(removed, "loose shard"))
-            elseif reason == "cursor" then
-                SK.Print("stopped: an item is on the cursor. deleted " .. plural(removed, "loose shard"))
-            else
-                SK.Print("stopped: the game did not confirm the next delete. deleted "
-                    .. plural(removed, "loose shard") .. ". Click again to continue.")
-            end
-        end)
-    if not started then
-        SK.Print("already deleting shards")
+    local ok, why = Shards.DeleteOne(function(confirmed, after)
+        local left = Shards.Excess(after, SK.db.limit)
+        if not confirmed then
+            SK.deleteArmedAt = nil
+            SK.Print("the game did not delete the shard. Click Delete to try again.")
+        elseif left == 0 then
+            SK.deleteArmedAt = nil
+            SK.Print("loose shards are back at your limit (" .. after.loose .. ")")
+        end
+        SK.Refresh()
+    end)
+    if not ok then
+        if why == "cursor" then
+            SK.Print("put down the item on your cursor first")
+        elseif why == "pickup" then
+            SK.Print("the game did not let the shard be picked up. Click Delete to try again.")
+        end
     end
     SK.Refresh()
 end

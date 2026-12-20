@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.0.0
+
+The 1.0 polish pass: everything in the outline (`docs/OUTLINE.md`) and on the design boards (`design/project/`) is in. The look stays as chosen: group buttons just outside the orb, closed at first, and only the soulstone line and the red Delete under the orb.
+
+Spell rows
+- Demon Skin is back in Buffs. It was listed under the wrong name (as Demon Armor), which hid the button. The armour button now takes the best armour you know: Fel Armor, then Demon Armor, then Demon Skin.
+- Every spell lists all its ranks, highest first, so each level gets a button with its best rank, and the button casts that rank.
+- A spell whose name the game writes with its rank, such as "Create Healthstone (Major)", now shows its button. Before, the name check hid it.
+- A spell is also found by its name in your spellbook when its ID on WoW Forever is not the one in our list, so a spell this client numbers differently still gets its button.
+- New buttons: Summon Incubus, Inferno and Ritual of Doom in Demons, and the warlock mount (Dreadsteed, or Felsteed) in Utility.
+- Spells that lack a reagent (a soul shard), lack mana or are on cooldown are dimmed, as on the Main board. They light up again when ready.
+- `/sk rows` lists the spells in your spellbook that no row has, with their IDs, and says when a button was found by name.
+
+Healthstone and stones
+- The Healthstone button counts and uses every Healthstone rank (Minor to Master, and the improved ones from talents). It used to know only the Minor one and used the stone by the name "Healthstone", which the other ranks do not have. It now uses the stone by its item ID.
+- Stones are also recognised by their name ("Major Soulstone") and by the item link, the same way soul shards are, in case the item IDs differ on WoW Forever.
+- The gem's left-click and the stone buttons create the best rank you know.
+
+Delete
+- Delete now says what it does: one shard per click ("Delete 1 of 3"), because the game lets one delete through per click. The button reads "Deleting..." until your bags show the shard gone, then it is ready for the next click. Before, it tried to delete them all in a row and then said the rest had failed.
+- When the bags never show the shard gone, the chat says so and the button is ready again.
+- With "Ask before deleting" on, the first click asks once; the clicks right after it do not ask again.
+
+Summon queue
+- Each row shows the person's zone when the game gives it, and the pop-up has the board's footer: your shard count and "needs 2 helpers at the portal".
+- Summon reads "Summoning..." for a few seconds after you click it.
+- In combat the pop-up no longer changes anything the game protects. Rows keep their person (so Summon can never be for someone else); one who leaves is greyed out as "left the queue", and one who joins is said in chat and added when combat ends.
+
+Look (smoother)
+- The round shapes are now smooth: circles, the orb's ring, the purple core, the glow and the Buffs, Demons and Utility symbols are small high-resolution pictures shipped with the addon, drawn with soft edges and scaled smoothly by the game. Before they were built from many small squares and thin bars, which looked pixely.
+- The orb's ring fills as one smooth arc (two half rings turned into place) instead of 120 little segments.
+- Hovering a group button, a spell button, the stone gem or the minimap button lights a circle, not a square.
+- The armour and demon glow is a soft halo.
+- Sizes and offsets are whole pixels, and the orb snaps to a whole pixel when you let go of it.
+- The stone gem and the summon pop-up no longer draw over other windows (bags, the map, the spellbook). They sit in the orb's own layer, just above the orb.
+
+Orb and minimap
+- `/sk hide` and `/sk show` in combat wait until combat ends instead of being refused by the game. `/sk reset` and dragging already did.
+- The minimap button is round, with Shardkeeper's own icon. The icon also shows in the addon list, and the addons button by the minimap (the addon compartment) opens the settings.
+
+Development
+- One bag handler for the whole addon: bag updates are bundled (0.1 seconds), and the bags are read once for the orb, the gem, the rows and the delete check. One bag walk (`Shards.Walk`) serves the shard count, the ring, the stones and `/sk shards`.
+- One spell check (`Compat.KnownName` and `Compat.Resolve`) serves the rows, the gem and the stones. `Compat.IsSpellKnown` asks `C_SpellBook` first.
+- The test client now counts a change to a frame that holds secure buttons (the orb, the rows, the summon pop-up) in combat, as the game refuses it. That found the summon queue problem above.
+- The art is drawn by `tools/make_art.py` (Pillow, never shipped) into `Media/`: Circle (also the mask for round spell icons, in place of the game's portrait mask), Ring, RingHalf, Core, Glow, Shield, Horns and Gem. Power-of-two sizes, set with trilinear filtering.
+- New: `Media/Icon.tga`, the TOC's `IconTexture` and `AddonCompartmentFunc`, `README.md`, `LICENSE`, `CHANGELOG_CURSEFORGE.md` and `.gitattributes`. Restart the game after copying (new file).
+- 19 new tests, and the delete, queue and look tests rewritten for the new behaviour; 203 tests in total.
+- Guesses, not yet checked in WoW Forever: the rank IDs for every spell and stone, Summon Incubus's ID (713) and its pet family name, the zone lookup, the cooldown and reagent functions, that the .tga art loads, and that this client has frame clipping (`SetClipsChildren`) and texture turning for the ring (without them the whole ring brightens with the share instead).
+
 ## 0.5.4
 
 Look (cleaner, and closer to the Main board in `design/project/`)
@@ -14,12 +63,24 @@ Development
 
 ## 0.5.3
 
+Look (closer to the Main board in `design/project/`)
+- The orb ring is now a smooth purple arc (120 thin segments, from the top and clockwise) that fills with how full your soul bags are. The shard total is bigger, with a SHARDS caption.
+- The stone gem sits on the orb's lower right edge.
+- Under the orb: the soulstone line ("Soulstone · 24m" and "on yourself", or the stone in your bags, or none), a dark box with "In soul bag" and "Loose N / max M", and the red Delete button when you are over the limit, or a "Within limit" box when not.
+- The three group buttons (Buffs, Demons, Utility) are flat purple, red and green circles with a gold ring and a clean drawn symbol (shield, horns, gem). They sit just outside the orb's right edge so they never cover the shard count. "Rows open to: Left" puts them on the left.
+- The groups start closed. Click a group button and its spells open in a row out beside it; click again to close. The ring is brighter gold while open. Hovering a group or a spell shows its name. Opening or closing waits until combat ends. A group with no spell you know has no button.
+- Spell buttons are round with a bronze ring and the icon cut round; the Healthstone count sits in a small dark badge; the armour and demon glow is a gold ring.
+- The Delete button, the summon queue pop-up (gold-bronze border, header band, class-coloured dots, purple Summon button) and the stone gem follow the board's colours.
+
 Fixes
 - The spell rows showed an error in game and never opened ("Cannot anchor protected frames to regions", repeated 100 times). The game does not let a frame that holds spell buttons be anchored to a texture or to another plain frame, and the new group buttons were exactly that. The rows and the stone gem are now anchored only to the orb frame and the rows frame, with their places worked out as offsets.
 - A failed layout is now caught and said once in chat, and no longer repeats on every bag or aura update.
 
 Development
 - The test client now raises the same error when a protected frame is anchored to a texture or a plain frame, so this cannot come back unseen. 8 new tests; 182 tests in total.
+- New `UI/Style.lua` (colours and drawn shapes), so restart the game after copying. Look tests are in `tests/test_style.lua`.
+- Guesses, not yet seen in WoW Forever: the round mask texture (`Interface\CharacterFrame\TempPortraitAlphaMask`), the drawn symbols (the board has its own), the group button positions, and that the segment ring looks smooth.
+- The look changes above were listed under "Unreleased" until 1.0.0; they first shipped in 0.5.3.
 
 
 ## 0.5.2
@@ -42,21 +103,6 @@ Fixes
 Development
 - 5 new tests in `tests/test_shards.lua`; 164 tests in total.
 - Guesses, not yet checked in WoW Forever: the name "Soul Shard" for the shard item, and the soul bag family bit (4), which still decides only the soul/loose split.
-
-## Unreleased
-
-Look (closer to the Main board in `design/project/`)
-- The orb ring is now a smooth purple arc (120 thin segments, from the top and clockwise) that fills with how full your soul bags are. The shard total is bigger, with a SHARDS caption.
-- The stone gem sits on the orb's lower right edge.
-- Under the orb: the soulstone line ("Soulstone · 24m" and "on yourself", or the stone in your bags, or none), a dark box with "In soul bag" and "Loose N / max M", and the red Delete button when you are over the limit, or a "Within limit" box when not.
-- The three group buttons (Buffs, Demons, Utility) are flat purple, red and green circles with a gold ring and a clean drawn symbol (shield, horns, gem). They sit just outside the orb's right edge so they never cover the shard count. "Rows open to: Left" puts them on the left.
-- The groups start closed. Click a group button and its spells open in a row out beside it; click again to close. The ring is brighter gold while open. Hovering a group or a spell shows its name. Opening or closing waits until combat ends. A group with no spell you know has no button.
-- Spell buttons are round with a bronze ring and the icon cut round; the Healthstone count sits in a small dark badge; the armour and demon glow is a gold ring.
-- The Delete button, the summon queue pop-up (gold-bronze border, header band, class-coloured dots, purple Summon button) and the stone gem follow the board's colours.
-
-Development
-- New `UI/Style.lua` (colours and drawn shapes), so restart the game after copying. Look tests are in `tests/test_style.lua`; 174 tests in total.
-- Guesses, not yet seen in WoW Forever: the round mask texture (`Interface\CharacterFrame\TempPortraitAlphaMask`), the drawn symbols (the board has its own), the group button positions, and that the segment ring looks smooth.
 
 ## 0.5.0
 
