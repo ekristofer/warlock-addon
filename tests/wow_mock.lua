@@ -5,7 +5,7 @@
 -- The game runs Lua 5.1 (global unpack); the tests run Lua 5.4 (table.unpack).
 unpack = unpack or table.unpack
 
-Mock = { frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0 }
+Mock = { frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0, timers = {}, now = 0 }
 
 NUM_BAG_SLOTS = 4
 SlashCmdList = {}
@@ -139,10 +139,43 @@ end
 -- Clears the world between tests. Frames are kept: the addon's event frame must keep listening.
 function Mock.Reset()
     Mock.prints = {}
+    Mock.timers = {}
+    Mock.now = 0
+    Mock.pickupLimit = nil   -- nil: the game takes every pick-up; a number: only that many succeed
+    Mock.pickups = 0
     Mock.bags = {}
     Mock.cursor = nil
     Mock.inCombat = false
     Mock.deleted = 0
+end
+
+-- Timers run by Mock.Flush(seconds): every timer due within that time, in order.
+C_Timer = {
+    After = function(delay, fn)
+        Mock.timers[#Mock.timers + 1] = { due = Mock.now + (delay or 0), fn = fn }
+    end,
+}
+
+function Mock.Flush(seconds)
+    local limit = Mock.now + (seconds or 0)
+    for _ = 1, 1000 do
+        local best, bi
+        for i, t in ipairs(Mock.timers) do
+            if t.due <= limit and (not best or t.due < best.due) then best, bi = t, i end
+        end
+        if not best then break end
+        table.remove(Mock.timers, bi)
+        if best.due > Mock.now then Mock.now = best.due end
+        best.fn()
+    end
+    if Mock.now < limit then Mock.now = limit end
+end
+
+-- Whether the game lets this pick-up through (see Mock.pickupLimit).
+local function pickupAllowed()
+    if Mock.pickupLimit and Mock.pickups >= Mock.pickupLimit then return false end
+    Mock.pickups = Mock.pickups + 1
+    return true
 end
 
 C_Container = {
@@ -167,7 +200,7 @@ C_Container = {
     PickupContainerItem = function(bag, slot)
         local b = Mock.bags[bag]
         local it = b and b.items[slot]
-        if not it or Mock.cursor then return end
+        if not it or Mock.cursor or not pickupAllowed() then return end
         Mock.cursor = { itemID = it.itemID, count = it.stackCount }
         b.items[slot] = nil
     end,
@@ -175,9 +208,13 @@ C_Container = {
     SplitContainerItem = function(bag, slot, n)
         local b = Mock.bags[bag]
         local it = b and b.items[slot]
-        if not it or Mock.cursor or n <= 0 or n >= it.stackCount then return end
+        if not it or Mock.cursor or n <= 0 or n > it.stackCount or not pickupAllowed() then return end
         Mock.cursor = { itemID = it.itemID, count = n }
-        it.stackCount = it.stackCount - n
+        if n == it.stackCount then
+            b.items[slot] = nil
+        else
+            it.stackCount = it.stackCount - n
+        end
     end,
 }
 

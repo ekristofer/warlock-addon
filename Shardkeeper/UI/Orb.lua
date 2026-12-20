@@ -74,26 +74,45 @@ function SK.Refresh()
 
     if extra > 0 then
         orb.total:SetTextColor(unpack(RED))
-        orb.delete:SetText("Delete " .. plural(extra, "shard"))
+        if Shards.IsQueueing() then
+            orb.delete:SetText("Deleting... " .. extra .. " left")
+        else
+            orb.delete:SetText("Delete " .. plural(extra, "shard"))
+        end
         orb.delete:Show()
     else
         orb.total:SetTextColor(unpack(WHITE))
         orb.delete:Hide()
     end
-    orb.delete:SetEnabled(extra > 0 and not InCombatLockdown())
+    orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not Shards.IsQueueing())
     return scan, extra
 end
 
+-- Starts the queue that removes the extra loose shards, one confirmed delete per step. Only the
+-- deletes the bags confirm are reported.
 function SK.DeleteClicked()
     if InCombatLockdown() then
         SK.Print("can't delete shards in combat")
         return
     end
-    local deleted, why = Shards.DeleteExtra(nil, SK.db.limit)
-    if why == "cursor" then
-        SK.Print("empty the cursor first")
-    elseif deleted > 0 then
-        SK.Print("deleted " .. plural(deleted, "loose shard"))
+    local started = Shards.StartQueue(
+        function() return SK.db.limit end,
+        function() SK.Refresh() end,
+        function(removed, reason)
+            SK.Refresh()
+            if reason == "done" or reason == "none" then
+                if removed > 0 then SK.Print("deleted " .. plural(removed, "loose shard")) end
+            elseif reason == "combat" then
+                SK.Print("stopped: combat started. deleted " .. plural(removed, "loose shard"))
+            elseif reason == "cursor" then
+                SK.Print("stopped: an item is on the cursor. deleted " .. plural(removed, "loose shard"))
+            else
+                SK.Print("stopped: the game did not confirm the next delete. deleted "
+                    .. plural(removed, "loose shard") .. ". Click again to continue.")
+            end
+        end)
+    if not started then
+        SK.Print("already deleting shards")
     end
     SK.Refresh()
 end
