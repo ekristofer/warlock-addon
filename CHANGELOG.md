@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-beta9
+
+Orb
+- The inner health and mana ring now works. WoW Forever hides your current health and mana from addons, so Shardkeeper now hands them straight to the game to draw, in and out of combat.
+- The ring fills from the bottom up, in all three choices.
+- The health and mana lines on the hover card show the numbers where the game allows it, and "hidden" where it doesn't.
+
+Development
+- The inner ring is drawn with status bars. The test client now keeps current health and mana secret at all times; 246 tests in total.
+
 ## 1.0.0-beta8
 
 Orb

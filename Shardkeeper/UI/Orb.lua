@@ -51,6 +51,30 @@ local function halfRings(f, kind, size, c)
     return list
 end
 
+-- One inner gauge bar in each half of the orb, { right, left }: a vertical status bar with the whole thin ring as its
+-- fill, clipped to its half. A status bar is the one widget that takes the game's hidden health and mana, and it shows
+-- the ring from the bottom up to that share without the addon ever reading the number.
+local function gaugeBars(f)
+    local list = {}
+    for i, side in ipairs({ "right", "left" }) do
+        local clip = CreateFrame("Frame", nil, f)
+        clip:SetSize(SIZE / 2, SIZE)
+        clip:SetPoint("TOPLEFT", f, "TOPLEFT", side == "right" and SIZE / 2 or 0, 0)
+        if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+        local bar = CreateFrame("StatusBar", nil, clip)
+        bar:SetSize(GAUGE, GAUGE)
+        bar:SetPoint("CENTER", f, "TOPLEFT", SIZE / 2, -SIZE / 2)
+        local t = bar:CreateTexture(nil, "ARTWORK")
+        SK.Style.Art(t, "thin")
+        bar:SetStatusBarTexture(t)
+        bar:SetOrientation("VERTICAL")
+        if bar.SetRotatesTexture then bar:SetRotatesTexture(false) end
+        bar:Hide()
+        list[i] = bar
+    end
+    return list
+end
+
 local function plural(n, word)
     return n .. " " .. word .. (n == 1 and "" or "s")
 end
@@ -114,7 +138,12 @@ function SK.BuildOrb()
         local rowsLeft = SK.db.rows and SK.db.rows.open == "left"
         GameTooltip:SetOwner(self, rowsLeft and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
         for i, l in ipairs(SK.OrbTooltip()) do
-            if i == 1 then GameTooltip:AddLine(l[1]) else GameTooltip:AddDoubleLine(l[1], l[2], 0.77, 0.72, 0.65, l[3][1], l[3][2], l[3][3]) end
+            if i == 1 then
+                GameTooltip:AddLine(l[1])
+            elseif not pcall(GameTooltip.AddDoubleLine, GameTooltip, l[1], l[2], 0.77, 0.72, 0.65, l[3][1], l[3][2], l[3][3]) then
+                -- a tooltip may refuse a hidden value
+                GameTooltip:AddDoubleLine(l[1], "hidden", 0.77, 0.72, 0.65, l[3][1], l[3][2], l[3][3])
+            end
         end
         GameTooltip:AddLine("Left-click: open or close all spell groups", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Right-click: settings", 0.7, 0.7, 0.7)
@@ -165,12 +194,12 @@ function SK.BuildOrb()
         t:Hide()
         f.ticks[i] = t
     end
-    -- The inner gauge (settings: none, mana, health or both): a dim full band, and two clipped turned halves.
+    -- The inner gauge (settings: none, mana, health or both): a dim full band, and a clipped status bar per half.
     f.gaugeBack = Style.Disc(f, "ARTWORK", 0, GAUGE, C.gaugeOff, 1, "thin")
     f.gaugeBack:SetPoint("CENTER", f, "TOPLEFT", SIZE / 2, -SIZE / 2)
     f.gaugeBack:Hide()
-    f.gauge = halfRings(f, "thinHalf", GAUGE, C.mana)
-    -- Drawn back to front: the lit ring halves and the gauge halves, then the ticks over both.
+    f.gauge = gaugeBars(f)
+    -- Drawn back to front: the lit ring halves and the gauge bars, then the ticks over both.
     f.tickLayer:SetFrameLevel(f:GetFrameLevel() + 3)
     f.gaugeTicks = {}
     for i = 1, 2 do -- top and bottom, between health and mana when both show
@@ -227,8 +256,9 @@ function SK.BuildOrb()
 end
 
 -- The orb's tooltip: a title, then label, value and the value's colour. The counts the board showed under the orb,
--- then health, mana and spell power (general, shadow, fire: gear often adds to one school only). A value the game
--- hides in combat reads "hidden"; one this client can't give is left out.
+-- then health, mana and spell power (general, shadow, fire: gear often adds to one school only). Hidden health and mana
+-- are still written by the game's own text functions; anything it won't write reads "hidden"; a value this client can't
+-- give is left out.
 function SK.OrbTooltip()
     local scan = SK.lastScan or Shards.Scan()
     local over = scan.loose > SK.db.limit
@@ -241,11 +271,16 @@ function SK.OrbTooltip()
     }
     local Compat = SK.Compat
     for _, v in ipairs({ { "Health", "health", C.health }, { "Mana", "mana", C.mana } }) do
-        local cur, max = Compat.Vital(v[2])
-        if cur then
-            lines[#lines + 1] = { v[1], ("%d / %d"):format(cur, max), v[3] }
-        elseif max == "secret" then
-            lines[#lines + 1] = { v[1], "hidden", plain }
+        local cur, max, hidden = Compat.Vital(v[2])
+        if max then
+            local text = "hidden"
+            if not hidden then
+                text = ("%d / %d"):format(cur, max)
+            else
+                local ok, s = pcall(string.format, "%s / %s", cur, max)
+                if ok then text = s end
+            end
+            lines[#lines + 1] = { v[1], text, v[3] }
         end
     end
     local power = { 0.84, 0.72, 1 }
@@ -310,24 +345,24 @@ function SK.UpdateRing(orb, soul, capacity, sections)
     end
 end
 
--- What the inner gauge last showed, per kind (a share 0..1), kept while the game hides health or mana in combat.
-local lastShare = {}
-function SK.ForgetGauge() lastShare = {} end
-local function share(kind)
+-- Hands health or mana to one gauge bar, untouched: the game draws the share even when the value is hidden from us.
+local function fillBar(bar, kind)
     local cur, max = SK.Compat.Vital(kind)
-    if cur and max > 0 then lastShare[kind] = math.max(0, math.min(1, cur / max)) end
-    return lastShare[kind]
+    if not max then return bar:Hide() end
+    bar:SetMinMaxValues(0, max)
+    bar:SetValue(cur)
+    local c = SK.Style.C[kind]
+    bar:SetStatusBarColor(c[1], c[2], c[3], 1)
+    bar:Show()
 end
 
--- The inner gauge, from the setting: nothing; mana or health as a full thin ring, lit clockwise from the top; or both,
--- split in half: health fills the left half and mana the right half, each from the bottom up. A value the game hides
--- (in combat) keeps the look it had until it can be read again. Drawing only, safe in combat.
+-- The inner gauge, from the setting: nothing; mana or health as a full thin ring; or both, split in half: health in the
+-- left half and mana in the right. Each fills from the bottom up. Drawing only, safe in combat.
 function SK.UpdateGauge()
     local orb = SK.orb
     if not orb then return end
     local mode = SK.db.ring.inner
     local right, left = orb.gauge[1], orb.gauge[2]
-    local C = SK.Style.C
     orb.gaugeMode = mode
     if mode == "none" or not orb.canClip then
         orb.gaugeBack:Hide()
@@ -338,31 +373,10 @@ function SK.UpdateGauge()
     end
     orb.gaugeBack:Show()
     for _, t in ipairs(orb.gaugeTicks) do t:SetShown(mode == "both") end
-    if mode == "both" then
-        local h, m = share("health"), share("mana")
-        orb.gaugeShare = { health = h, mana = m }
-        SK.Style.Paint(left, C.health)
-        SK.Style.Paint(right, C.mana)
-        -- Left half from the bottom (180) up to 180 + 180h; right half from the bottom up to 180 - 180m.
-        if h and h > 0 then turn(left, 180 * h) else left:Hide() end
-        if m and m > 0 then turn(right, 180 - 180 * m) else right:Hide() end
-        return
-    end
-    local p = share(mode)
-    orb.gaugeShare = { [mode] = p }
-    local c = mode == "health" and C.health or C.mana
-    SK.Style.Paint(right, c)
-    SK.Style.Paint(left, c)
-    if not p or p <= 0 then
-        right:Hide()
-        left:Hide()
-    elseif p <= 0.5 then
-        turn(right, 360 * p - 180)
-        left:Hide()
-    else
-        turn(right, 0)
-        turn(left, 360 * p - 180)
-    end
+    SK.Safe("the health and mana ring", function()
+        fillBar(left, mode == "mana" and "mana" or "health")
+        fillBar(right, mode == "health" and "health" or "mana")
+    end)
 end
 
 -- Redraws the orb from the bags. Returns the scan and the number of loose shards over the limit.
@@ -468,7 +482,7 @@ end
 
 -- Health and mana for the inner gauge. Only the player's own; nothing to do while the gauge is off.
 local vitals = CreateFrame("Frame")
-for _, ev in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "PLAYER_REGEN_ENABLED" }) do
+for _, ev in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "PLAYER_REGEN_ENABLED" }) do
     vitals:RegisterEvent(ev)
 end
 vitals:SetScript("OnEvent", function(_, event, unit)

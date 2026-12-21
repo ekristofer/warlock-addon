@@ -27,7 +27,16 @@ local function secretError() error("attempt to compare a secret value (a secret 
 for _, m in ipairs({ "__lt", "__le", "__add", "__sub", "__mul", "__div", "__unm", "__concat", "__len", "__index", "__call" }) do
     SecretMeta[m] = secretError
 end
-function Mock.Secret() return setmetatable({}, SecretMeta) end
+-- What each secret hides, for the mock's widgets and the tests (the addon has no way to reach it). string.format may
+-- write a secret on the real client, so a secret made from a value formats as that value.
+local hidden = setmetatable({}, { __mode = "k" })
+SecretMeta.__tostring = function(s) return tostring(hidden[s]) end
+function Mock.Secret(v)
+    local s = setmetatable({}, SecretMeta)
+    hidden[s] = v
+    return s
+end
+function Mock.Reveal(v) if issecretvalue(v) then return hidden[v] end return v end
 function issecretvalue(v) return type(v) == "table" and getmetatable(v) == SecretMeta end
 -- A value as the game would hand it now: secret in combat (when Mock.secrets is on), else as it is.
 function Mock.Maybe(v)
@@ -193,6 +202,14 @@ end
 function Obj:SetBlendMode(m) self.blend = m end
 function Obj:SetClipsChildren(v) self.clips = v end
 function Obj:GetHighlightTexture() return self.highlight end
+-- Status bars: they take secret values, as the game's do.
+function Obj:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
+function Obj:SetValue(v) self.value = v end
+function Obj:SetStatusBarTexture(t) self.bar = t end
+function Obj:GetStatusBarTexture() return self.bar end
+function Obj:SetStatusBarColor(r, g, b, a) self.barColour = { r, g, b, a or 1 } end
+function Obj:SetOrientation(o) self.orientation = o end
+function Obj:SetRotatesTexture(v) self.rotates = v end
 -- Animations (the armour glow's pulse): the mock only keeps whether the group plays.
 local Anim = {}
 Anim.__index = Anim
@@ -343,7 +360,7 @@ function Mock.Reset()
     Mock.spells = {}   -- spell ID -> the name the game gives it, for spells the character knows
     Mock.auras = {}    -- names of the player's buffs, in order
     Mock.pet = nil     -- creature family of the active pet, or nil
-    Mock.health = { 4000, 4000 } -- the player's health and mana, { current, most }: secret in combat (Mock.Maybe)
+    Mock.health = { 4000, 4000 } -- the player's health and mana, { current, most }: the current value is always secret
     Mock.mana = { 3000, 5000 }
     Mock.spellPower = { [2] = 100, [3] = 150, [4] = 100, [5] = 100, [6] = 300, [7] = 100 } -- per school
     Mock.items = {}    -- item ID -> count in the bags, for items the rows use
@@ -368,10 +385,12 @@ function UnitExists(unit)
 end
 function UnitIsFriend(_, unit) if unit == "target" then return Mock.targetName ~= nil and Mock.targetFriendly end end
 function UnitIsDeadOrGhost(unit) if unit == "target" then return Mock.targetDead end return false end
-function UnitHealth(unit) if unit == "player" then return Mock.Maybe(Mock.health[1]) end end
-function UnitHealthMax(unit) if unit == "player" then return Mock.Maybe(Mock.health[2]) end end
-function UnitPower(unit, kind) if unit == "player" and kind == 0 then return Mock.Maybe(Mock.mana[1]) end end
-function UnitPowerMax(unit, kind) if unit == "player" and kind == 0 then return Mock.Maybe(Mock.mana[2]) end end
+-- Like WoW Forever: the current health and mana are secret in and out of combat; the player's maximum can be read.
+local function vital(v) if Mock.secrets then return Mock.Secret(v) end return v end
+function UnitHealth(unit) if unit == "player" then return vital(Mock.health[1]) end end
+function UnitHealthMax(unit) if unit == "player" then return Mock.health[2] end end
+function UnitPower(unit, kind) if unit == "player" and kind == 0 then return vital(Mock.mana[1]) end end
+function UnitPowerMax(unit, kind) if unit == "player" and kind == 0 then return Mock.mana[2] end end
 function GetSpellBonusDamage(school) return Mock.Maybe(Mock.spellPower[school] or 0) end
 function UnitCreatureFamily(unit) if unit == "pet" then return Mock.Maybe(Mock.pet) end end
 
