@@ -230,8 +230,9 @@ function Compat.HasBuff(name)
     return nil
 end
 
--- The player's health or mana as current, most, or nil, "secret" when the game hides it (in combat it may) and nil
--- when this client can't tell. kind is "health" or "mana".
+-- The player's health or mana as current, most, hidden, or nil when this client has no way to ask. kind is "health"
+-- or "mana". WoW Forever makes the current value secret, out of combat too, so when hidden is true the two may only
+-- be handed to the game's own widgets (StatusBar, text): never compare them, calculate with them or test them.
 function Compat.Vital(kind)
     local cur, max
     if kind == "health" then
@@ -241,9 +242,9 @@ function Compat.Vital(kind)
         if not (UnitPower and UnitPowerMax) then return nil end
         cur, max = UnitPower("player", 0), UnitPowerMax("player", 0) -- 0: mana
     end
-    if Secret(cur) or Secret(max) then return nil, "secret" end
+    if Secret(cur) or Secret(max) then return cur, max, true end
     if type(cur) ~= "number" or type(max) ~= "number" then return nil end
-    return cur, max
+    return cur, max, false
 end
 
 -- Spell damage bonus ("spell power") for a school: 2 holy, 3 fire, 4 nature, 5 frost, 6 shadow, 7 arcane. With no

@@ -68,60 +68,65 @@ test("the inner ring is off by default", function()
     check(not SK.orb.gauge[1]:IsShown() and not SK.orb.gauge[2]:IsShown(), "no halves")
 end)
 
-test("inner ring: mana fills clockwise from the top", function()
+-- What a gauge bar shows: its share, read through the secret the addon was handed.
+local function shows(bar) return Mock.Reveal(bar.value) / bar.max end
+
+test("inner ring: mana fills the whole ring from the bottom up, though the value is secret", function()
     SK.db.ring.inner = "mana"
     Mock.mana = { 3000, 5000 }
     SK.Refresh()
     check(SK.orb.gaugeBack:IsShown(), "the dim band shows")
-    check(near(SK.orb.gaugeShare.mana, 0.6), "60%")
-    eq(SK.orb.gauge[1].turned, 0, "the right half full")
-    check(near(SK.orb.gauge[2].turned, 360 * 0.6 - 180), "the left half up to 216 degrees")
-    eq(SK.orb.gauge[1].colour[3], SK.Style.C.mana[3], "blue")
+    for _, bar in ipairs(SK.orb.gauge) do
+        check(bar:IsShown(), "both halves")
+        check(issecretvalue(bar.value), "handed on untouched")
+        check(near(shows(bar), 0.6), "60%")
+        eq(bar.orientation, "VERTICAL")
+        eq(bar.barColour[3], SK.Style.C.mana[3], "blue")
+    end
     Mock.mana = { 1000, 5000 }
-    Mock.Fire("UNIT_POWER_UPDATE", "player", "MANA")
-    check(near(SK.orb.gauge[1].turned, 360 * 0.2 - 180), "follows the mana")
-    check(not SK.orb.gauge[2]:IsShown(), "under half: the left half is off")
+    Mock.Fire("UNIT_POWER_FREQUENT", "player", "MANA")
+    check(near(shows(SK.orb.gauge[1]), 0.2), "follows the mana")
 end)
 
 test("inner ring: health, in green", function()
     SK.db.ring.inner = "health"
     Mock.health = { 1000, 4000 }
     SK.Refresh()
-    check(near(SK.orb.gaugeShare.health, 0.25), "25%")
-    eq(SK.orb.gauge[1].colour[2], SK.Style.C.health[2], "green")
+    check(near(shows(SK.orb.gauge[1]), 0.25), "25%")
+    eq(SK.orb.gauge[2].barColour[2], SK.Style.C.health[2], "green")
     Mock.health = { 4000, 4000 }
     Mock.Fire("UNIT_HEALTH", "player")
-    check(near(SK.orb.gaugeShare.health, 1), "full")
+    check(near(shows(SK.orb.gauge[2]), 1), "full")
 end)
 
-test("inner ring: both, health on the left half and mana on the right, from the bottom up", function()
+test("inner ring: both, health on the left half and mana on the right", function()
     SK.db.ring.inner = "both"
     Mock.health = { 2000, 4000 }
     Mock.mana = { 5000, 5000 }
     SK.Refresh()
     local right, left = SK.orb.gauge[1], SK.orb.gauge[2]
-    check(near(left.turned, 90), "health half: the left half lit from 180 to 270 degrees")
-    check(near(right.turned, 0), "mana full: the right half lit from 0 to 180")
-    eq(left.colour[2], SK.Style.C.health[2])
-    eq(right.colour[3], SK.Style.C.mana[3])
+    check(near(shows(left), 0.5), "health")
+    check(near(shows(right), 1), "mana")
+    eq(left.barColour[2], SK.Style.C.health[2])
+    eq(right.barColour[3], SK.Style.C.mana[3])
     check(SK.orb.gaugeTicks[1]:IsShown() and SK.orb.gaugeTicks[2]:IsShown(), "the two halves are cut apart")
     SK.db.ring.inner = "mana"
     SK.Refresh()
     check(not SK.orb.gaugeTicks[1]:IsShown(), "no cuts with one gauge")
+    SK.db.ring.inner = "none"
+    SK.Refresh()
+    check(not left:IsShown() and not right:IsShown(), "nothing again")
 end)
 
-test("health and mana the game hides in combat keep the last look, then catch up", function()
+test("the inner ring keeps following in combat", function()
     SK.db.ring.inner = "mana"
     Mock.mana = { 2500, 5000 }
     SK.Refresh()
     Mock.inCombat = true
     Mock.mana = { 500, 5000 }
-    local ok, err = pcall(Mock.Fire, "UNIT_POWER_UPDATE", "player", "MANA")
-    check(ok, tostring(err))
-    check(near(SK.orb.gaugeShare.mana, 0.5), "kept while hidden")
-    Mock.inCombat = false
-    Mock.Fire("PLAYER_REGEN_ENABLED")
-    check(near(SK.orb.gaugeShare.mana, 0.1), "updated after combat")
+    Mock.Fire("UNIT_POWER_UPDATE", "player", "MANA")
+    check(near(shows(SK.orb.gauge[1]), 0.1), "live")
+    eq(Mock.protectedWrites, 0)
 end)
 
 test("the hover card has health, mana and spell power: general, shadow and fire", function()
@@ -135,14 +140,12 @@ test("the hover card has health, mana and spell power: general, shadow and fire"
     eq(rows["Fire spell power"], "+150")
 end)
 
-test("in combat a hidden value reads hidden", function()
+test("in combat health and mana are still written, and hidden spell power reads hidden", function()
     Mock.inCombat = true
+    Mock.health = { 3500, 4000 }
     local rows = {}
-    local ok, err = pcall(function()
-        for _, l in ipairs(SK.OrbTooltip()) do rows[l[1]] = l[2] end
-    end)
-    check(ok, tostring(err))
-    eq(rows["Health"], "hidden")
+    for _, l in ipairs(SK.OrbTooltip()) do rows[l[1]] = l[2] end
+    eq(rows["Health"], "3500 / 4000")
     eq(rows["Shadow spell power"], "hidden")
 end)
 
