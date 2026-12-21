@@ -113,6 +113,7 @@ function Obj:SetTexture(t, _, _, filter) self.tex = t self.filter = filter end
 function Obj:IsShown() return self.shown end
 function Obj:IsVisible() return self.shown end
 function Obj:SetText(t) self.text = t end
+function Obj:SetFont(path, size, flags) self.font = { path, size, flags } return true end
 function Obj:GetText() return self.text end
 function Obj:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
 function Obj:GetTextColor() return unpack(self.color) end

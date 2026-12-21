@@ -61,6 +61,26 @@ test("the shapes are the shipped smooth art, tinted, with smooth filtering", fun
     end
 end)
 
+test("the count and the small capitals use the boards' shipped fonts", function()
+    eq(SK.orb.total.font[1], SK.Style.FONTS.display)
+    eq(SK.orb.caption.font[1], SK.Style.FONTS.label)
+    for _, path in pairs(SK.Style.FONTS) do
+        local f = io.open((path:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/")), "rb")
+        check(f ~= nil, path .. " ships")
+        if f then f:close() end
+    end
+end)
+
+test("a font the game won't take falls back to the game's own", function()
+    local tried = {}
+    local fs = { SetFont = function(_, path) tried[#tried + 1] = path return path == STANDARD_TEXT_FONT end }
+    local had = STANDARD_TEXT_FONT
+    STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+    SK.Style.Font(fs, "display", 40)
+    STANDARD_TEXT_FONT = had
+    eq(tried[2], "Fonts\\FRIZQT__.TTF")
+end)
+
 test("spell icons are cut round with the shipped circle", function()
     local b = SK.Rows.rows[1].buttons[1]
     check(b.icon.masks and #b.icon.masks == 1, "masked")
