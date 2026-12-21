@@ -1,7 +1,7 @@
 -- The minimap button: a small round button on the minimap's edge, with the addon's icon (a little shard orb,
--- Media/Icon.tga), that opens the settings. It is our own frame, with no library. The addon compartment entry (the
+-- Media/Icon.blp), that opens the settings. It is our own frame, with no library. The addon compartment entry (the
 -- addons button by the minimap, on clients that have one) does the same: Shardkeeper_OnAddonCompartmentClick in the TOC.
--- GUESS: its place on the edge (ANGLE), its size, and that the .tga loads on WoW Forever; check all three in game.
+-- GUESS: its place on the edge (ANGLE), its size, and that the .blp loads on WoW Forever; check all three in game.
 
 local ADDON, ns = ...
 local SK = ns.SK

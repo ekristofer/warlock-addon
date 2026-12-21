@@ -12,7 +12,7 @@ local Rows = {}
 SK.Rows = Rows
 
 local BTN, GAP = 32, 4
-local CAT, CAT_RING = 30, 3 -- the group button: colour disc and gold ring width
+local CAT, CAT_RING = 30, 2 -- the group button: colour disc and gold ring width
 -- Where the group buttons sit, from the orb disc's centre: just outside its edge (radius 60), so they never cover the
 -- shard count: centre distance 80 = 60 + the ring's radius + a gap. Spaced by equal angles (29 degrees from 41.5
 -- degrees up), so every pair is the same distance apart (40 px); equal heights on a circle left the top pair
@@ -186,6 +186,7 @@ local function buildGroup(orb, row)
     local g = CreateFrame("Button", "ShardkeeperRow" .. row.key, orb)
     g:SetSize(CAT, CAT)
     g.row = row
+    g.outline = Style.Outline(g, "BACKGROUND", -3, CAT + 2 * CAT_RING)
     g.ring = Style.Disc(g, "BACKGROUND", -2, CAT + 2 * CAT_RING, RING_SHUT)
     g.ring:SetPoint("CENTER", g, "CENTER", 0, 0)
     g.fill = Style.Disc(g, "BACKGROUND", -1, CAT, Style.CATEGORY[row.key] or C.orbMid)
@@ -376,7 +377,7 @@ local function layout()
             rf:SetSize(rowWidth, BTN)
             -- Out beside the group button, on the side away from the orb: its edge is the button's centre, plus the
             -- button's radius, ring and a gap.
-            local reach = CAT / 2 + CAT_RING + 8
+            local reach = CAT / 2 + CAT_RING + 9
             local top = -DISC + cy + BTN / 2
             if left then
                 rf:SetPoint("TOPRIGHT", built, "TOPLEFT", (DISC + cx - reach) / scale, top / scale)

@@ -182,6 +182,7 @@ function SK.BuildOrb()
         t:Hide()
         f.gaugeTicks[i] = t
     end
+    f.outline = Style.Outline(f, "BACKGROUND", -5, SIZE, f.rim)
     f.disc = Style.Disc(f, "BACKGROUND", -2, INNER, C.edge)
     f.disc:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
     -- The core: the board's radial gradient, pre-drawn smooth in Media/Core with its own colours.
@@ -191,7 +192,7 @@ function SK.BuildOrb()
     f.core:SetPoint("CENTER", f.rim, "CENTER", 0, 0)
 
     f.total = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    if f.total.SetFont and STANDARD_TEXT_FONT then f.total:SetFont(STANDARD_TEXT_FONT, 40, "") end
+    Style.Font(f.total, "display", 40)
     if f.total.SetShadowOffset then
         f.total:SetShadowColor(0, 0, 0, 0.8)
         f.total:SetShadowOffset(1, -2)
@@ -200,12 +201,14 @@ function SK.BuildOrb()
 
     f.caption = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.caption:SetPoint("TOP", f.total, "BOTTOM", 0, -1)
+    Style.Font(f.caption, "label", 10)
     f.caption:SetText("SHARDS")
     f.caption:SetTextColor(C.orbSub[1], C.orbSub[2], C.orbSub[3], 1)
 
     -- The soulstone line under the disc: the title in the state's colour, and a quiet second line.
     f.stoneTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.stoneTitle:SetPoint("TOP", f, "TOP", 0, -(SIZE + 6))
+    Style.Font(f.stoneTitle, "label", 12)
     f.stoneSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.stoneSub:SetPoint("TOP", f.stoneTitle, "BOTTOM", 0, -1)
     f.stoneSub:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)

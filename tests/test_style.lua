@@ -46,10 +46,18 @@ test("the shapes are the shipped smooth art, tinted, with smooth filtering", fun
     check(SK.gem.fill.colour ~= nil, "tinted")
     eq(SK.gem.fill.filter, "TRILINEAR")
     for _, path in pairs(SK.Style.ART) do
-        local file = path:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/") .. ".tga"
+        local file = path:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/") .. ".blp"
         local f = io.open(file, "rb")
         check(f ~= nil, file .. " ships")
-        if f then f:close() end
+        if f then
+            local head = f:read(20)
+            local magic, kind, colour, _, _, mips, w, h = string.unpack("<c4I4BBBBI4I4", head)
+            eq(magic, "BLP2", file)
+            eq(colour, 3, file .. " is uncompressed")
+            eq(mips, 1, file .. " has mipmaps")
+            check(kind == 1 and w & (w - 1) == 0 and h & (h - 1) == 0, file .. " is a power of two")
+            f:close()
+        end
     end
 end)
 

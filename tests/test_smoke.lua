@@ -27,7 +27,7 @@ test("the TOC names the icon and the compartment function, and the icon file shi
     check(toc:find("## IconTexture: Interface\\AddOns\\Shardkeeper\\Media\\Icon", 1, true), "IconTexture")
     check(toc:find("## AddonCompartmentFunc: Shardkeeper_OnAddonCompartmentClick", 1, true), "compartment")
     check(type(Shardkeeper_OnAddonCompartmentClick) == "function", "the function exists")
-    local f = io.open("Shardkeeper/Media/Icon.tga", "rb")
-    check(f ~= nil, "Media/Icon.tga is there")
+    local f = io.open("Shardkeeper/Media/Icon.blp", "rb")
+    check(f ~= nil, "Media/Icon.blp is there")
     if f then f:close() end
 end)

@@ -1,6 +1,6 @@
 -- The look of the addon, taken from the design boards (design/project/Main and SummonQueue): the colours and the
 -- round shapes. Since 1.0 the shapes are small high-resolution textures shipped in Media/ (drawn smooth by
--- tools/make_art.py): white with soft edges, tinted with SetVertexColor and filtered smoothly when the game scales
+-- tools/make_art.py as BLP with mipmaps, so they stay clean when drawn small): white with soft edges, tinted with SetVertexColor and filtered smoothly when the game scales
 -- them, so circles, the orb's ring and the symbols have clean edges at any UI scale. Buttons and panels are colour
 -- textures with a border.
 -- Nothing here touches secure frames' attributes, size or position, so it is safe next to the secure buttons.
@@ -24,6 +24,29 @@ Style.ART = {
     shield = MEDIA .. "Shield", horns = MEDIA .. "Horns", gem = MEDIA .. "Gem", -- the board's symbols
 }
 Style.MASK = Style.ART.circle
+
+-- The boards' typefaces (Media/Fonts, SIL Open Font License): Cinzel for the shard count, Inter for the small
+-- capitals and the stone line. Text that can hold a character's name keeps the game's font.
+Style.FONTS = {
+    display = MEDIA .. "Fonts\\Cinzel-Bold.ttf",
+    label = MEDIA .. "Fonts\\Inter-SemiBold.ttf",
+}
+
+-- Sets a shipped font; where the game won't take it (it was copied in without a restart), the game's own font at the
+-- same size, so the text is never blank.
+function Style.Font(fs, kind, size)
+    if not fs.SetFont then return end
+    local ok, set = pcall(fs.SetFont, fs, Style.FONTS[kind], size, "")
+    if (not ok or set == false) and STANDARD_TEXT_FONT then fs:SetFont(STANDARD_TEXT_FONT, size, "") end
+end
+
+-- A thin dark edge just outside a round shape `size` across, centred on `on` (the frame when nil): it sets the
+-- shape off from a busy game world.
+function Style.Outline(frame, layer, sub, size, on)
+    local t = Style.Disc(frame, layer, sub, size + 2, Style.C.ink, 0.85)
+    t:SetPoint("CENTER", on or frame, "CENTER", 0, 0)
+    return t
+end
 
 -- Colours from the boards, as { r, g, b } in 0..1.
 local function hex(h)
@@ -191,5 +214,5 @@ end
 
 -- The group buttons' symbol: the board's shield, horns or gem in colour c.
 function Style.Glyph(frame, kind, c)
-    return Style.Symbol(frame, kind, 18, c, "ARTWORK", 1)
+    return Style.Symbol(frame, kind, 16, c, "ARTWORK", 1)
 end
