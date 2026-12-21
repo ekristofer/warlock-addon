@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.0-beta10
+
+Look
+- Circles, rings and symbols are no longer jagged. The art now ships with smaller copies of itself (mipmaps) for the game to use when it draws small, and the dark fringe round soft edges is gone.
+- The shard count is set in Cinzel and the small "SHARDS" and stone lines in Inter, the typefaces of the mockups.
+- The group buttons have a thinner gold ring and a slightly smaller symbol, closer to the mockups.
+- The orb, the gem and the group buttons have a thin dark edge, so they stand out against the game world.
+- The small notch at the bottom of a more than half full ring is gone.
+
+Development
+- `tools/make_art.py` writes BLP2 files with mipmaps in place of TGA; the icon's source moved to `tools/Icon.tga`. New files, so restart the game.
+- Two new tests (the fonts); 248 tests in total.
+
+## 1.0.0-beta9
+
+Orb
+- The inner health and mana ring now works. WoW Forever hides your current health and mana from addons, so Shardkeeper now hands them straight to the game to draw, in and out of combat.
+- The ring fills from the bottom up, in all three choices.
+- The health and mana lines on the hover card show the numbers where the game allows it, and "hidden" where it doesn't.
+
+Development
+- The inner ring is drawn with status bars. The test client now keeps current health and mana secret at all times; 246 tests in total.
+
 ## 1.0.0-beta8
 
 Orb

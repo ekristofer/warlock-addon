@@ -8,4 +8,6 @@
 
 # Binary assets
 *.tga binary
+*.blp binary
+*.ttf binary
 *.png binary

@@ -73,6 +73,7 @@ function SK.BuildGem(orb)
 
     -- Round (UI/Style.lua): the state's ring, a dark line, the state's dark fill and the gem symbol.
     local Style = SK.Style
+    g.outline = Style.Outline(g, "BACKGROUND", -4, RING)
     g.border = Style.Disc(g, "BACKGROUND", -3, RING, LOOKS.none.ring)
     g.border:SetPoint("CENTER", g, "CENTER", 0, 0)
     g.line = Style.Disc(g, "BACKGROUND", -2, GEM, Style.C.edge)

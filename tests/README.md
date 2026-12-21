@@ -32,7 +32,7 @@ Every test file runs in its own fresh Lua state, and the runner exits with 1 if 
 | `test_cast.lua` | What a click on a spell button is set up to do: the unit-button template, numbered left and right click attributes, Healthstone item, clearing, combat |
 | `test_gem.lua` | The stone gem: choosing the stone with `/sk gem`, counting it in the bags, the left-click create spell (set out of combat), right-click |
 | `test_soulstone.lua` | The soulstone gem: green timer from our own cast, the target and minutes, 30-minute expiry, purple and grey from the bags, saved through a reload |
-| `test_ring.lua` | The orb's ring sections (soul bag slots, or the goal with no soul bag), the inner ring (mana, health, both split, hidden in combat), the hover card's health, mana and spell power, and their settings |
+| `test_ring.lua` | The orb's ring sections (soul bag slots, or the goal with no soul bag), the inner ring (mana, health, both split, secret values), the hover card's health, mana and spell power, and their settings |
 | `test_queue.lua` | The summon queue: keywords in party, raid and whispers, the pop-up, the Summon macro and chat line, names with a space and a realm, X and range, zone and footer, "Summoning...", combat (nothing protected changes) |
 | `test_combat.lua` | What else combat blocks: no button re-checks in combat, hidden zone and bag sizes, a refused chat line, a Soulstone used in combat caught from the bags, the safety net |
 | `test_secret.lua` | Secret values in combat: cooldowns, usability, buffs, the pet, cast IDs and chat lines raise nothing and keep the last look |

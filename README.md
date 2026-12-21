@@ -64,4 +64,4 @@ Plain Lua and a TOC, no build step. Tests run outside the game against a stand-i
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The fonts in `Shardkeeper/Media/Fonts` (Cinzel and Inter) are under the SIL Open Font License, see [OFL.txt](Shardkeeper/Media/Fonts/OFL.txt).
