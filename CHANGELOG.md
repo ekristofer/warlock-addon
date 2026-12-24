@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-beta12
+
+Groups
+- The stones have their own group, Stones, with a button of its own beside the orb: Healthstone, Soulstone, Spellstone and Firestone. Spellstone and Firestone are now two buttons, not one.
+- Utility keeps the rest: Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Track Demons, Banish, Enslave Demon and your mount. Its button has a new star symbol and a teal colour.
+- The four group buttons are re-spaced so that open rows still never touch and the lowest button stays clear of the soulstone gem.
+- Settings has a Stones switch next to the other group switches.
+- New art file (`Media/Star.blp`), so restart the game after copying.
+
+Development
+- The group tests follow the four groups, and new ones check the button spacing and the split; 249 tests in total.
+
 ## 1.0.0-beta11
 
 Orb

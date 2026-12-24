@@ -171,6 +171,7 @@ local function groupTest(name, fn)
         Mock.spells[688] = "Summon Imp"
         Mock.spells[28176] = "Fel Armor"
         Mock.spells[698] = "Ritual of Summoning"
+        Mock.spells[693] = "Create Soulstone"
         Mock.Fire("SPELLS_CHANGED")
         fn()
     end)
@@ -218,14 +219,15 @@ groupTest("the group buttons are 36 apart, so open rows never touch", function()
     local _, _, _, _, y1 = SK.Rows.rows[1].cat:GetPoint()
     local _, _, _, _, y2 = SK.Rows.rows[2].cat:GetPoint()
     local _, _, _, _, y3 = SK.Rows.rows[3].cat:GetPoint()
-    check(y1 - y2 >= 36 and y2 - y3 >= 36, "36 or more between rows")
+    local _, _, _, _, y4 = SK.Rows.rows[4].cat:GetPoint()
+    check(y1 - y2 >= 36 and y2 - y3 >= 36 and y3 - y4 >= 36, "36 or more between rows")
 end)
 
 groupTest("a group with no known spell has no button", function()
     closeAll()
     Mock.spells[698] = nil
     Mock.Fire("SPELLS_CHANGED")
-    check(not SK.Rows.rows[3].cat:IsShown(), "Utility has nothing to open")
+    check(not SK.Rows.rows[4].cat:IsShown(), "Utility has nothing to open")
 end)
 
 groupTest("an open group's ring is brighter than a closed one's", function()

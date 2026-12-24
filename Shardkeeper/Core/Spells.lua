@@ -26,9 +26,6 @@ Spells.CREATE = {
     firestone = ranks("Create Firestone", { 27250, 17953, 17952, 17951, 6366 }),
 }
 
-local stoneSpells = {}
-for _, v in ipairs(Spells.CREATE.spellstone) do stoneSpells[#stoneSpells + 1] = v end
-for _, v in ipairs(Spells.CREATE.firestone) do stoneSpells[#stoneSpells + 1] = v end
 
 -- Each row: key (saved fold state), title (on the category button) and items in order.
 -- An item has `variants`, highest rank first (the first one known is used, so every level gets its best rank). Extra fields:
@@ -81,11 +78,17 @@ Spells.ROWS = {
         },
     },
     {
-        key = "utility", title = "Utility",
+        key = "stones", title = "Stones",
         items = {
             { stones = { "healthstone" }, variants = Spells.CREATE.healthstone },
             { stones = { "soulstone" }, variants = Spells.CREATE.soulstone },
-            { stones = { "spellstone", "firestone" }, variants = stoneSpells },
+            { stones = { "spellstone" }, variants = Spells.CREATE.spellstone },
+            { stones = { "firestone" }, variants = Spells.CREATE.firestone },
+        },
+    },
+    {
+        key = "utility", title = "Utility",
+        items = {
             { variants = { { id = 698, name = "Ritual of Summoning" } } },
             { variants = { { id = 29893, name = "Ritual of Souls" } } },
             { variants = { { id = 126, name = "Eye of Kilrogg" } } },

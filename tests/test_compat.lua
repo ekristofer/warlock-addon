@@ -50,7 +50,7 @@ test("old client: the global functions work the same way", function()
     check(not armour.edge:IsShown(), "no glow once the buff is up (UnitBuff)")
     T.Healthstones(4)
     known({ [6201] = "Create Healthstone" })
-    eq(button("utility", 6201).count:GetText(), "4", "count from the bags")
+    eq(button("stones", 6201).count:GetText(), "4", "count from the bags")
 end)
 
 test("modern client: armour glow uses C_UnitAuras, the Healthstone count the bags", function()
@@ -62,7 +62,7 @@ test("modern client: armour glow uses C_UnitAuras, the Healthstone count the bag
     check(not armour.edge:IsShown(), "no glow with the buff up")
     T.Healthstones(2)
     T.Bags()
-    eq(button("utility", 6201).count:GetText(), "2")
+    eq(button("stones", 6201).count:GetText(), "2")
 end)
 
 test("a client with none of the functions: nothing raises, the buttons stay hidden", function()

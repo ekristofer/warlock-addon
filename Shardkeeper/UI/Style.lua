@@ -21,7 +21,7 @@ Style.ART = {
     thin = MEDIA .. "Thin",         -- the inner gauge's thinner band (health, mana)
     thinHalf = MEDIA .. "ThinHalf", -- its right half, turned like the ring's
     tick = MEDIA .. "Tick",         -- a short rounded bar: the gaps between the ring's sections
-    shield = MEDIA .. "Shield", horns = MEDIA .. "Horns", gem = MEDIA .. "Gem", -- the board's symbols
+    shield = MEDIA .. "Shield", horns = MEDIA .. "Horns", gem = MEDIA .. "Gem", star = MEDIA .. "Star", -- the board's symbols, and a star for Utility
 }
 Style.MASK = Style.ART.circle
 
@@ -87,7 +87,7 @@ Style.C = {
     gaugeOff = hex("2a2236"), -- the inner gauge's empty band
 }
 -- Category button fills (Main board: Buffs, Demons, Utility).
-Style.CATEGORY = { buffs = hex("4a2f6b"), demons = hex("6b2f2f"), utility = hex("2f5a3a") }
+Style.CATEGORY = { buffs = hex("4a2f6b"), demons = hex("6b2f2f"), stones = hex("2f5a3a"), utility = hex("1f5a63") }
 
 -- Sets a shipped texture with smooth (trilinear) filtering, so it stays clean when the game scales it.
 function Style.Art(tex, kind)

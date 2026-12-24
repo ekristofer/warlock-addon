@@ -67,7 +67,7 @@ end)
 
 test("the Healthstone is an item on the left click, and the spell attributes are cleared", function()
     known({ [6201] = "Create Healthstone" })
-    local b = button("utility", 6201)
+    local b = button("stones", 6201)
     eq(b:GetAttribute("type1"), "spell")
     eq(b:GetAttribute("spell1"), "Create Healthstone")
 
@@ -89,7 +89,7 @@ end)
 
 test("a click setup change in combat touches no secure frame and lands after combat", function()
     known({ [6201] = "Create Healthstone" })
-    local b = button("utility", 6201)
+    local b = button("stones", 6201)
     Mock.inCombat = true
     T.Healthstones(2)
     T.Bags()
