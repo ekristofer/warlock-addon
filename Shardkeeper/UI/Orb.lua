@@ -13,7 +13,8 @@ local SIZE = 120
 -- through one half of the orb (a frame that clips its children), which together light any part of the circle smoothly.
 local INNER, CORE = 110, 106 -- the dark line's and the core's diameters (whole pixels)
 local STONE_H, FOOT_H = 30, 24 -- under the disc: the soulstone lines, then the Delete button (only when over the limit)
-local HEIGHT = SIZE + 6 + STONE_H + 6 + FOOT_H
+local UNDER = 14 -- from the disc to the soulstone lines: room for the soulstone gem, which hangs 13 px below the disc
+local HEIGHT = SIZE + UNDER + STONE_H + 6 + FOOT_H
 local RED = { 1, 0.25, 0.25 }
 local AMBER = { 1, 0.7, 0.2 }
 local WHITE = SK.Style and SK.Style.C.orbText or { 0.95, 0.92, 1 }
@@ -239,7 +240,7 @@ function SK.BuildOrb()
 
     -- The soulstone line under the disc: the title in the state's colour, and a quiet second line.
     f.stoneTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.stoneTitle:SetPoint("TOP", f, "TOP", 0, -(SIZE + 6))
+    f.stoneTitle:SetPoint("TOP", f, "TOP", 0, -(SIZE + UNDER))
     Style.Font(f.stoneTitle, "label", 12)
     f.stoneSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.stoneSub:SetPoint("TOP", f.stoneTitle, "BOTTOM", 0, -1)
@@ -248,7 +249,7 @@ function SK.BuildOrb()
     f.delete = Style.Button(f, "ShardkeeperDelete", SIZE, FOOT_H, {
         border = C.redEdge, fill = C.redBg, text = C.redText, font = "GameFontNormal",
     })
-    f.delete:SetPoint("TOP", f, "TOP", 0, -(SIZE + 6 + STONE_H + 6))
+    f.delete:SetPoint("TOP", f, "TOP", 0, -(SIZE + UNDER + STONE_H + 6))
     f.delete:SetScript("OnClick", function() SK.DeleteClicked() end)
     f.delete:Hide()
 

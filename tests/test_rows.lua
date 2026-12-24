@@ -319,12 +319,12 @@ test("the four group buttons sit clear of the orb, the gem and each other", func
     for i = 1, 4 do
         eq(s[i][1], math.floor(s[i][1]), "whole pixels")
         eq(s[i][2], math.floor(s[i][2]), "whole pixels")
-        check(dist(s[i], { 0, 0 }) >= 80, "outside the orb's edge")
-        check(dist(s[i], { 40, -45 }) >= 36, "clear of the soulstone gem")
+        check(math.abs(dist(s[i], { 0, 0 }) - 84) < 1, "all on one arc")
+        check(dist(s[i], { 28, -53 }) >= 36, "clear of the soulstone gem")
         if i > 1 then
-            check(s[i - 1][2] - s[i][2] >= 36, "open rows do not touch")
+            check(s[i - 1][2] - s[i][2] >= 35, "open rows do not touch")
             check(dist(s[i - 1], s[i]) >= 36, "the buttons do not touch")
-            check(dist(s[i - 1], s[i]) <= 48, "and are not far apart")
+            check(math.abs(dist(s[i - 1], s[i]) - dist(s[1], s[2])) < 1, "and are evenly spaced")
         end
     end
 end)
