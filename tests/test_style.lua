@@ -214,13 +214,13 @@ groupTest("the group buttons sit outside the orb's edge and never cover the coun
     end
 end)
 
-groupTest("the group buttons are 35 or more apart in height, so open rows never touch", function()
+groupTest("the group buttons are 32 or more apart in height, so open rows never overlap", function()
     closeAll()
     local _, _, _, _, y1 = SK.Rows.rows[1].cat:GetPoint()
     local _, _, _, _, y2 = SK.Rows.rows[2].cat:GetPoint()
     local _, _, _, _, y3 = SK.Rows.rows[3].cat:GetPoint()
     local _, _, _, _, y4 = SK.Rows.rows[4].cat:GetPoint()
-    check(y1 - y2 >= 35 and y2 - y3 >= 35 and y3 - y4 >= 35, "35 or more between rows")
+    check(y1 - y2 >= 32 and y2 - y3 >= 32 and y3 - y4 >= 32, "32 or more between rows")
 end)
 
 groupTest("a group with no known spell has no button", function()

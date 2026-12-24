@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta15
+
+Groups
+- The four group buttons turned a little further up along their arc, and the soulstone gem is back at 5 o'clock, so the gap between the gem and the Utility button matches the gaps between the group buttons.
+
+Development
+- The spacing tests follow the new spots (rows may touch but not overlap); 249 tests in total.
+
 ## 1.0.0-beta14
 
 Groups
