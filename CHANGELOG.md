@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta13
+
+Groups
+- The four group buttons now sit on one arc, the same distance from the orb and evenly spaced, instead of the top one standing further out.
+- The soulstone gem moved a little lower, to about 5 o'clock, so it no longer touches the Utility button. The soulstone lines under the orb sit 8 px lower to make room for it.
+
+Development
+- The spacing tests check the single arc, the even gaps and the gem's clearance; 249 tests in total.
+
 ## 1.0.0-beta12
 
 Groups

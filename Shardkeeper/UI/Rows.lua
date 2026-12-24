@@ -13,12 +13,12 @@ SK.Rows = Rows
 
 local BTN, GAP = 32, 4
 local CAT, CAT_RING = 30, 2 -- the group button: colour disc and gold ring width
--- Where the group buttons sit, from the orb disc's centre, in whole pixels: just outside the orb's edge (radius 60),
--- so they never cover the shard count, in a gentle arc on its right. Four of them stand 36 px apart in height, so the
--- rows that open beside them never touch (a spell button is 32 high), and the lowest keeps clear of the soulstone gem
--- (at 40, -45 from the centre, 36 across). The first gap in width is wider, which keeps the spacing between the
--- buttons close to even (46, 37, 37 px; equal angles on a circle left the top pair too close for open rows).
-local SPOTS = { { 60, 69 }, { 79, 33 }, { 85, -3 }, { 76, -39 } }
+-- Where the group buttons sit, from the orb disc's centre, in whole pixels: four on one arc of radius 84, just outside
+-- the orb's edge (60) so they never cover the shard count, spaced by equal angles (26.5 degrees, centred on the right
+-- side), so every pair is the same distance apart (38 px; Kristofer, 1.0.0-beta12 looked uneven). Their heights are 35
+-- or more apart, so the rows that open beside them do not touch (a spell button is 32 high). The soulstone gem sits
+-- lower than the lowest button, at 28, -53 (UI/Gem.lua), clear of it.
+local SPOTS = { { 65, 54 }, { 82, 19 }, { 82, -19 }, { 65, -54 } }
 Rows.SPOTS = SPOTS
 local GOLD = { 1, 0.82, 0.2 }     -- the glow round a demon that is out
 local AMBER = { 1, 0.45, 0.15 }   -- the pulsing glow round a missing armour: cast it (Kristofer, 1.0.0-beta6: one

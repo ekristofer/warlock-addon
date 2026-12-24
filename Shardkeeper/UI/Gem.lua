@@ -12,7 +12,7 @@ local SK = ns.SK
 
 local GEM = 36                     -- the button, and the dark line round the fill
 local RING, FILL, SYMBOL = 40, 32, 18 -- the bright ring, the dark fill and the symbol, across
-local OFFSET_X, OFFSET_Y = 40, -45 -- the gem's centre, from the disc's centre: on its lower right edge, as on the board
+local OFFSET_X, OFFSET_Y = 28, -53 -- the gem's centre, from the disc's centre: at about 5 o'clock, below the four group buttons
 -- Per state: the ring, the fill and the symbol (the board's soulstone gem for "out", its Soulstone button for "bag";
 -- "none" is my guess in the board's quiet browns).
 local hex = SK.Style.hex
