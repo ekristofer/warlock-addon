@@ -22,7 +22,10 @@ local CONFIRM_SECS = 5  -- how long the "really delete" state waits for the seco
 -- Sections (1.0.0-beta8): dark ticks cut the ring into one section per soul bag slot (or per shard of the goal). Past
 -- MAX_TICKS the sections would be slivers, so the ring stays smooth.
 local MAX_TICKS = 32
-local TICK_W, TICK_H = 3, 8      -- a tick across the ring band (55 to 60), a little longer so it cuts cleanly
+-- Both kinds of divider are the same narrow width, and each is just long enough to cut cleanly through its band.
+local TICK_W = 2
+local TICK_H = 7                 -- across the ring band (55 to 60)
+local GAUGE_TICK_H = 6           -- across the gauge's thinner band (43 to 47)
 local TICK_R = 57.5              -- the band's middle, from the orb's centre
 -- The inner gauge: the thin band (Media/Thin) 94 across, from 43 to 47, inside the dark line.
 local GAUGE = 94
@@ -204,7 +207,7 @@ function SK.BuildOrb()
     f.gaugeTicks = {}
     for i = 1, 2 do -- top and bottom, between health and mana when both show
         local t = f.tickLayer:CreateTexture(nil, "ARTWORK")
-        t:SetSize(TICK_W + 1, TICK_H)
+        t:SetSize(TICK_W, GAUGE_TICK_H)
         Style.Art(t, "tick")
         Style.Paint(t, C.edge)
         t:SetPoint("CENTER", f, "TOPLEFT", SIZE / 2, -SIZE / 2 + (i == 1 and 45 or -45))

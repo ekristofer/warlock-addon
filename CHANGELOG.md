@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta11
+
+Orb
+- The dividers between shard sections, and between the health and mana halves, are narrower and the same width, so they fit the thin rings.
+
+Development
+- One check added to the gauge test; 248 tests in total.
+
 ## 1.0.0-beta10
 
 Look

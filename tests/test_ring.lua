@@ -110,6 +110,7 @@ test("inner ring: both, health on the left half and mana on the right", function
     eq(left.barColour[2], SK.Style.C.health[2])
     eq(right.barColour[3], SK.Style.C.mana[3])
     check(SK.orb.gaugeTicks[1]:IsShown() and SK.orb.gaugeTicks[2]:IsShown(), "the two halves are cut apart")
+    eq(SK.orb.gaugeTicks[1].w, SK.orb.ticks[1].w, "same width as the section dividers")
     SK.db.ring.inner = "mana"
     SK.Refresh()
     check(not SK.orb.gaugeTicks[1]:IsShown(), "no cuts with one gauge")
