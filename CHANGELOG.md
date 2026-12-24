@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0
+
+The first full release. Everything from the betas (1.0.0-beta1 to beta15, below) is in, and it has been tried in game on WoW Forever.
+
+- The shard orb with a ring cut into one section per soul bag slot, an optional inner health and mana ring, and a hover card with health, mana and spell power.
+- Four group buttons beside the orb: Buffs, Demons, Stones and Utility. Each opens its spells in a row.
+- The soulstone gem on the orb's edge: left-click uses the stone, right-click makes one.
+- The summon queue, loose-shard limit with a Delete button, settings window, minimap button and `/sk`.
+- Smooth art with mipmaps, Cinzel and Inter typefaces, and safe handling of values the game hides in combat.
+- New screenshots in the README, taken in game.
+
+Nothing in the code changed since 1.0.0-beta15 except the version number.
+
 ## 1.0.0-beta15
 
 Groups

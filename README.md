@@ -6,7 +6,7 @@
 <p align="center">A lean warlock widget for World of Warcraft: Forever</p>
 
 <p align="center">
-  <img src="docs/screenshots/closed.png" height="220" alt="The shard orb in game, groups closed: 13 shards, the Healthstone gem and the three group buttons">
+  <img src="docs/screenshots/closed.png" height="220" alt="The shard orb in game, groups closed: 13 shards, the Healthstone gem and the four group buttons">
   &nbsp;
   <img src="docs/screenshots/open.png" height="220" alt="The shard orb in game with all groups open: buffs, demons, stones and utility spells in rows beside their buttons">
 </p>
