@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta14
+
+Groups
+- The soulstone gem moved a little further left along the orb's edge, so there is a visible gap between it and the Utility button, like the gaps between the group buttons. The soulstone lines under the orb sit 2 px lower.
+
+Development
+- The gem clearance test now asks for a gap, not just no overlap; 249 tests in total.
+
 ## 1.0.0-beta13
 
 Groups

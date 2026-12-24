@@ -13,7 +13,7 @@ local SIZE = 120
 -- through one half of the orb (a frame that clips its children), which together light any part of the circle smoothly.
 local INNER, CORE = 110, 106 -- the dark line's and the core's diameters (whole pixels)
 local STONE_H, FOOT_H = 30, 24 -- under the disc: the soulstone lines, then the Delete button (only when over the limit)
-local UNDER = 14 -- from the disc to the soulstone lines: room for the soulstone gem, which hangs 13 px below the disc
+local UNDER = 16 -- from the disc to the soulstone lines: room for the soulstone gem, which hangs 14 px below the disc
 local HEIGHT = SIZE + UNDER + STONE_H + 6 + FOOT_H
 local RED = { 1, 0.25, 0.25 }
 local AMBER = { 1, 0.7, 0.2 }
