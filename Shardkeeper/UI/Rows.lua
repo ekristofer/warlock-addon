@@ -17,7 +17,7 @@ local CAT, CAT_RING = 30, 2 -- the group button: colour disc and gold ring width
 -- the orb's edge (60) so they never cover the shard count, spaced by equal angles (26.5 degrees, centred on the right
 -- side), so every pair is the same distance apart (38 px; Kristofer, 1.0.0-beta12 looked uneven). Their heights are 35
 -- or more apart, so the rows that open beside them do not touch (a spell button is 32 high). The soulstone gem sits
--- lower than the lowest button, at 28, -53 (UI/Gem.lua), clear of it.
+-- lower than the lowest button, at 22, -54 (UI/Gem.lua), clear of it.
 local SPOTS = { { 65, 54 }, { 82, 19 }, { 82, -19 }, { 65, -54 } }
 Rows.SPOTS = SPOTS
 local GOLD = { 1, 0.82, 0.2 }     -- the glow round a demon that is out
