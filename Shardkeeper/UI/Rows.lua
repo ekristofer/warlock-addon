@@ -1,4 +1,4 @@
--- The three spell groups: Buffs, Demons and Utility. Each group is a round button (flat colour, gold ring, a
+-- The four spell groups: Buffs, Demons, Stones and Utility. Each group is a round button (flat colour, gold ring, a
 -- drawn symbol) just outside the orb's right edge; clicking it opens that group's spell buttons in a row out
 -- beside it (closed at first, the choice is kept per character). Spell buttons are secure (SecureUnitButtonTemplate, see below), so their
 -- attributes, layout and shown state change only out of combat: a change made in combat waits for
@@ -13,19 +13,12 @@ SK.Rows = Rows
 
 local BTN, GAP = 32, 4
 local CAT, CAT_RING = 30, 2 -- the group button: colour disc and gold ring width
--- Where the group buttons sit, from the orb disc's centre: just outside its edge (radius 60), so they never cover the
--- shard count: centre distance 80 = 60 + the ring's radius + a gap. Spaced by equal angles (29 degrees from 41.5
--- degrees up), so every pair is the same distance apart (40 px); equal heights on a circle left the top pair
--- wider apart than the lower one (Kristofer, 1.0.0-beta4). Rows open at least 36 px apart, so they do not touch.
-local function catSpots()
-    local spots = {}
-    for i = 1, 3 do
-        local a = math.rad(41.5 - (i - 1) * 29)
-        spots[i] = { math.floor(80 * math.cos(a) + 0.5), math.floor(80 * math.sin(a) + 0.5) } -- whole pixels
-    end
-    return spots
-end
-local SPOTS = catSpots()
+-- Where the group buttons sit, from the orb disc's centre, in whole pixels: just outside the orb's edge (radius 60),
+-- so they never cover the shard count, in a gentle arc on its right. Four of them stand 36 px apart in height, so the
+-- rows that open beside them never touch (a spell button is 32 high), and the lowest keeps clear of the soulstone gem
+-- (at 40, -45 from the centre, 36 across). The first gap in width is wider, which keeps the spacing between the
+-- buttons close to even (46, 37, 37 px; equal angles on a circle left the top pair too close for open rows).
+local SPOTS = { { 60, 69 }, { 79, 33 }, { 85, -3 }, { 76, -39 } }
 Rows.SPOTS = SPOTS
 local GOLD = { 1, 0.82, 0.2 }     -- the glow round a demon that is out
 local AMBER = { 1, 0.45, 0.15 }   -- the pulsing glow round a missing armour: cast it (Kristofer, 1.0.0-beta6: one
@@ -181,6 +174,8 @@ local RING_OPEN, RING_SHUT = { 0.91, 0.78, 0.45 }, { 0.62, 0.52, 0.3 }
 -- The group's round button: gold ring, the group's flat colour and the board's symbol (smooth art from Media/), with
 -- a round hover highlight. A plain button: the spell buttons it opens
 -- move only out of combat (see Rows.Apply).
+local GLYPHS = { buffs = "shield", demons = "horns", stones = "gem", utility = "star" }
+
 local function buildGroup(orb, row)
     local Style, C = SK.Style, SK.Style.C
     local g = CreateFrame("Button", "ShardkeeperRow" .. row.key, orb)
@@ -191,7 +186,7 @@ local function buildGroup(orb, row)
     g.ring:SetPoint("CENTER", g, "CENTER", 0, 0)
     g.fill = Style.Disc(g, "BACKGROUND", -1, CAT, Style.CATEGORY[row.key] or C.orbMid)
     g.fill:SetPoint("CENTER", g, "CENTER", 0, 0)
-    g.glyph = Style.Glyph(g, row.key == "buffs" and "shield" or row.key == "demons" and "horns" or "gem", C.goldText)
+    g.glyph = Style.Glyph(g, GLYPHS[row.key] or "gem", C.goldText)
     Style.RoundHighlight(g, CAT + 2 * CAT_RING)
     g:SetScript("OnClick", function() Rows.ToggleFold(row.key) end)
     g:SetScript("OnEnter", function(self)
@@ -205,7 +200,7 @@ local function buildGroup(orb, row)
     return g
 end
 
-local HINTS = { buffs = "Armor and self-buffs", demons = "Right-click for Fel Domination", utility = "Stones, rituals, travel" }
+local HINTS = { buffs = "Armor and self-buffs", demons = "Right-click for Fel Domination", stones = "Healthstone, Soulstone, Spellstone, Firestone", utility = "Rituals, scouting, travel" }
 
 local function buildRow(container, row)
     row.hint = row.hint or HINTS[row.key]

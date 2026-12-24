@@ -59,7 +59,7 @@ end)
 
 test("a spell the game names with its rank in brackets still shows, and casts that rank", function()
     known({ [6201] = "Create Healthstone (Minor)", [11730] = "Create Healthstone (Major)" })
-    local b = button("utility", 6201)
+    local b = button("stones", 6201)
     check(b:IsShown(), "shown")
     eq(b:GetAttribute("spell"), "Create Healthstone (Major)", "the highest rank known")
 end)
@@ -81,7 +81,7 @@ end)
 
 test("the Utility row has Track Demons, under either name", function()
     local function shown(name)
-        for _, b in ipairs(SK.Rows.rows[3].buttons) do
+        for _, b in ipairs(SK.Rows.rows[4].buttons) do
             if b:IsShown() and b:GetAttribute("spell") == name then return true end
         end
         return false
@@ -102,7 +102,7 @@ end)
 
 test("a spell that lacks a reagent or is on cooldown is dimmed, and bright again when ready", function()
     known({ [693] = "Create Soulstone", [698] = "Ritual of Summoning" })
-    local stone, ritual = button("utility", 693), button("utility", 698)
+    local stone, ritual = button("stones", 693), button("utility", 698)
     eq(stone.dimmed, false, "ready")
     Mock.unusable[693] = true
     Mock.cooldowns[698] = 600
@@ -158,7 +158,7 @@ end)
 
 test("the Healthstone uses the stone when there is one, and creates one when not", function()
     known({ [6201] = "Create Healthstone" })
-    local b = button("utility", 6201)
+    local b = button("stones", 6201)
     eq(b:GetAttribute("spell"), "Create Healthstone")
     T.Healthstones(2)
     T.Bags()
@@ -169,7 +169,7 @@ end)
 
 test("any Healthstone rank is counted and used, also one known only by its name", function()
     known({ [6201] = "Create Healthstone" })
-    local b = button("utility", 6201)
+    local b = button("stones", 6201)
     Mock.itemNames[77777] = "Major Healthstone"
     Mock.SetBag(1, 0, 16, { { 9421, 1 }, { 77777, 1 } })
     T.Bags()
@@ -207,7 +207,7 @@ test("in combat, a Healthstone made or used waits for the end of combat", functi
     Mock.inCombat = true
     T.Healthstones(3)
     T.Bags()
-    local b = button("utility", 6201)
+    local b = button("stones", 6201)
     eq(b:GetAttribute("type"), "spell", "attribute not changed in combat")
     eq(b.count:GetText(), "3", "count still updates")
     eq(Mock.protectedWrites, 0)
@@ -217,19 +217,40 @@ test("in combat, a Healthstone made or used waits for the end of combat", functi
     eq(b:GetAttribute("type"), "item", "changed once combat ends")
 end)
 
-test("the three rows are Buffs, Demons and Utility, in that order", function()
+test("the four rows are Buffs, Demons, Stones and Utility, in that order", function()
     local rows = SK.Rows.rows
-    check(#rows == 3, "three rows")
+    check(#rows == 4, "four rows")
     eq(rows[1].key, "buffs")
     eq(rows[2].key, "demons")
-    eq(rows[3].key, "utility")
+    eq(rows[3].key, "stones")
+    eq(rows[4].key, "utility")
+end)
+
+test("Stones holds the four stones, one button each, and Utility the rest", function()
+    local function ids(key)
+        for _, rf in ipairs(SK.Rows.rows) do
+            if rf.key == key then
+                local list = {}
+                for _, b in ipairs(rf.buttons) do list[#list + 1] = b.item.variants[#b.item.variants].id end
+                return list, rf
+            end
+        end
+    end
+    local stones = ids("stones")
+    eq(#stones, 4, "four stone buttons")
+    for _, rf in ipairs(SK.Rows.rows) do
+        for _, b in ipairs(rf.buttons) do
+            eq(b.item.stones ~= nil, rf.key == "stones", "only the Stones row holds stone buttons")
+        end
+    end
+    check(SK.Style.CATEGORY.utility ~= SK.Style.CATEGORY.stones, "the groups have their own colours")
 end)
 
 -- Stone buttons (1.0.0-beta4): left-click uses the stone when the bags have one, else makes one; right-click makes one.
 
 test("the Soulstone button uses a Soulstone from the bags on a friendly target, else on you", function()
     known({ [693] = "Create Soulstone" })
-    local b = button("utility", 693)
+    local b = button("stones", 693)
     eq(b:GetAttribute("type1"), "spell", "none in the bags: makes one")
     eq(b:GetAttribute("spell1"), "Create Soulstone")
     Mock.SetBag(1, 0, 16, { { 5232, 1 } })
@@ -245,7 +266,7 @@ end)
 
 test("the Healthstone button: right-click still makes one while left-click uses one", function()
     known({ [6201] = "Create Healthstone" })
-    local b = button("utility", 6201)
+    local b = button("stones", 6201)
     T.Healthstones(1)
     T.Bags()
     eq(b:GetAttribute("type1"), "item")
@@ -256,7 +277,7 @@ end)
 
 test("the Spellstone/Firestone button uses whichever of the two is in the bags", function()
     known({ [6366] = "Create Firestone" })
-    local b = button("utility", 6366)
+    local b = button("stones", 6366)
     eq(b:GetAttribute("spell1"), "Create Firestone")
     Mock.SetBag(1, 0, 16, { { 1254, 1 } })
     T.Bags()
@@ -271,7 +292,7 @@ test("a stone in the bags shows its button even when this character cannot make 
     Mock.SetBag(1, 0, 16, { { 5232, 1 } })
     T.Bags()
     Mock.Fire("SPELLS_CHANGED")
-    local b = button("utility", 693)
+    local b = button("stones", 693)
     check(b:IsShown(), "shown to use the stone")
     eq(b:GetAttribute("type1"), "macro")
     eq(b:GetAttribute("type2"), nil, "nothing to make")
@@ -279,7 +300,7 @@ end)
 
 test("a stone made in combat switches the button to using it after combat, with nothing protected changed", function()
     known({ [693] = "Create Soulstone" })
-    local b = button("utility", 693)
+    local b = button("stones", 693)
     Mock.inCombat = true
     Mock.SetBag(1, 0, 16, { { 5232, 1 } })
     T.Bags()
@@ -291,15 +312,21 @@ test("a stone made in combat switches the button to using it after combat, with 
     eq(b:GetAttribute("type1"), "macro", "uses it after combat")
 end)
 
-test("the group buttons are evenly spaced around the orb", function()
+test("the four group buttons sit clear of the orb, the gem and each other", function()
     local s = SK.Rows.SPOTS
     local function dist(a, b) return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2) end
-    check(math.abs(dist(s[1], s[2]) - dist(s[2], s[3])) < 0.5, "equal gaps")
-    for i = 1, 3 do
+    eq(#s, 4)
+    for i = 1, 4 do
         eq(s[i][1], math.floor(s[i][1]), "whole pixels")
-        check(math.abs(dist(s[i], { 0, 0 }) - 80) < 1, "on the circle")
+        eq(s[i][2], math.floor(s[i][2]), "whole pixels")
+        check(dist(s[i], { 0, 0 }) >= 80, "outside the orb's edge")
+        check(dist(s[i], { 40, -45 }) >= 36, "clear of the soulstone gem")
+        if i > 1 then
+            check(s[i - 1][2] - s[i][2] >= 36, "open rows do not touch")
+            check(dist(s[i - 1], s[i]) >= 36, "the buttons do not touch")
+            check(dist(s[i - 1], s[i]) <= 48, "and are not far apart")
+        end
     end
-    check(s[1][2] - s[2][2] >= 36 and s[2][2] - s[3][2] >= 36, "open rows do not touch")
 end)
 
 test("a missing armour pulses amber; a demon that is out glows steady gold", function()

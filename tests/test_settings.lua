@@ -135,10 +135,10 @@ test("left-click on the orb opens every spell group, and closes them all when an
     SK.db.folded = nil
     SK.Rows.Apply()
     Mock.MouseClick(SK.orb, "LeftButton")
-    for _, k in ipairs({ "buffs", "demons", "utility" }) do eq(SK.Rows.IsFolded(k), false, k .. " open") end
+    for _, k in ipairs({ "buffs", "demons", "stones", "utility" }) do eq(SK.Rows.IsFolded(k), false, k .. " open") end
     SK.Rows.ToggleFold("demons")
     Mock.MouseClick(SK.orb, "LeftButton")
-    for _, k in ipairs({ "buffs", "demons", "utility" }) do eq(SK.Rows.IsFolded(k), true, k .. " closed") end
+    for _, k in ipairs({ "buffs", "demons", "stones", "utility" }) do eq(SK.Rows.IsFolded(k), true, k .. " closed") end
     check(not (SK.window and SK.window:IsShown()), "left-click does not open the settings")
 end)
 

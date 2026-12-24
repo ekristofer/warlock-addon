@@ -237,9 +237,9 @@ local function build()
     y = y - 28
     text(f, "Groups", L, y - 4)
     c.rowToggles = {}
-    for i, key in ipairs({ "buffs", "demons", "utility" }) do
+    for i, key in ipairs({ "buffs", "demons", "stones", "utility" }) do
         local title = key:sub(1, 1):upper() .. key:sub(2)
-        c.rowToggles[key] = toggle(f, title, L + 96 + (i - 1) * 94, y, 88,
+        c.rowToggles[key] = toggle(f, title, L + 96 + (i - 1) * 70, y, 68,
             function() return SK.db.rows.shown[key] ~= false end,
             function(v) SK.db.rows.shown[key] = v end)
     end

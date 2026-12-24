@@ -34,7 +34,7 @@ SK.DEFAULTS = {
         warnBelow = 5,
     },
     rows = {
-        shown = { buffs = true, demons = true, utility = true },
+        shown = { buffs = true, demons = true, stones = true, utility = true },
         size = 100,        -- percent: 80, 100 or 125
         open = "right",    -- the rows open to the "right" or "left" of the orb
     },

@@ -26,7 +26,7 @@ function T.Reset()
     -- The groups start closed in the game; most tests want the spell buttons shown, so they start open.
     -- A test of the default sets SK.db.folded = nil and calls SK.Rows.Apply().
     if SK.db and SK.Rows then
-        SK.db.folded = { buffs = false, demons = false, utility = false }
+        SK.db.folded = { buffs = false, demons = false, stones = false, utility = false }
         SK.Rows.Apply()
     end
 end

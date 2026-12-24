@@ -24,7 +24,7 @@ test("cooldowns and usability in combat: no error, and the buttons keep their lo
     known({ [698] = "Ritual of Summoning", [693] = "Create Soulstone" })
     Mock.cooldowns[698] = 600
     Mock.Fire("SPELL_UPDATE_COOLDOWN")
-    local ritual = SK.Rows.rows[3].buttons[4]
+    local ritual = SK.Rows.rows[4].buttons[1]
     eq(ritual.dimmed, true, "dimmed out of combat")
     Mock.inCombat = true
     Mock.Fire("PLAYER_REGEN_DISABLED")

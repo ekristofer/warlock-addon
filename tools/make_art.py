@@ -167,6 +167,15 @@ def gem():
     return [[(6, 4), (18, 4), (21, 9), (12, 20), (3, 9), (6, 4)], [(3, 9), (21, 9)]]
 
 
+def star():
+    pts = []
+    for i in range(10):  # five points, drawn outline-only like the other symbols
+        r = 9.5 if i % 2 == 0 else 4.2
+        a = -math.pi / 2 + i * math.pi / 5
+        pts.append((12 + r * math.cos(a), 12.5 + r * math.sin(a)))
+    return [pts + [pts[0]]]
+
+
 def symbol(lines, size, width=2.0):
     W = size * SS
     k = W / 24
@@ -196,6 +205,7 @@ def main():
     save(symbol(shield(), 64), "Shield", 64)
     save(symbol(horns(), 64), "Horns", 64)
     save(symbol(gem(), 64), "Gem", 64)
+    save(symbol(star(), 64), "Star", 64)
     # The minimap and addon list icon is painted once (tools/Icon.tga); here it only gets its mipmaps.
     icon = Image.open(os.path.join("tools", "Icon.tga")).convert("RGBA")
     save(icon, "Icon", icon.width, hexc("140b20"))
