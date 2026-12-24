@@ -1,5 +1,16 @@
 # Shardkeeper
 
+## 1.0.0
+
+First full release.
+
+**Highlights**
+- Shard orb with a ring cut into one section per soul bag slot, an optional inner health and mana ring, and a hover card with health, mana and spell power.
+- Four group buttons beside the orb: Buffs, Demons, Stones and Utility.
+- Soulstone gem on the orb's edge: left-click uses the stone, right-click makes one.
+- Summon queue, loose-shard limit with a Delete button, settings window, minimap button and `/sk`.
+- Smooth art and new fonts. New files since the older betas, so restart the game after copying.
+
 ## 1.0.0-beta8
 
 **New**
