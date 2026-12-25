@@ -204,3 +204,92 @@ test("/sk shards lists the reagent bag by name", function()
     check(printedShards("(reagent bag)"), "named as the reagent bag")
     check(printedShards("item 6265"), "item listed")
 end)
+
+-- Delete safety and the one reading of the bags (1.0.1)
+
+test("shards in a bag whose type the game hides are left alone", function()
+    T.StandardBags()
+    local free = C_Container.GetContainerNumFreeSlots
+    C_Container.GetContainerNumFreeSlots = function(bag)
+        if bag == 1 then return 0, Mock.Secret() end
+        return free(bag)
+    end
+    local scan = S.Scan(C_Container)
+    Mock.bags[0].items = {}
+    local ok, why = S.DeleteOne(nil, C_Container)
+    C_Container.GetContainerNumFreeSlots = free
+    eq(scan.soul, 5, "counted as bagged")
+    eq(scan.loose, 7, "the backpack still counts as loose")
+    eq(ok, false)
+    eq(why, "none")
+    eq(Mock.deleted, 0)
+end)
+
+test("a pick-up that brings up something else is put back, not deleted", function()
+    T.StandardBags()
+    local split = C_Container.SplitContainerItem
+    C_Container.SplitContainerItem = function() Mock.cursor = { itemID = 19019, count = 1 } end
+    local ok, why = S.DeleteOne(nil, C_Container)
+    C_Container.SplitContainerItem = split
+    eq(ok, false)
+    eq(why, "wrong")
+    eq(Mock.deleted, 0)
+    eq(Mock.cursor, nil)
+    eq(S.IsWaiting(), false)
+end)
+
+test("a shard the game files under another ID can still be deleted", function()
+    Mock.itemNames[9999] = "Soul Shard"
+    Mock.SetBag(0, 0, 16, { { 9999, 1 } })
+    eq(S.DeleteOne(nil, C_Container), true)
+    eq(Mock.deleted, 1)
+end)
+
+-- Runs fn and returns how many times the bags were read (one read asks the size of all six bags).
+local function reads(fn)
+    local n, size = 0, C_Container.GetContainerNumSlots
+    C_Container.GetContainerNumSlots = function(...) n = n + 1 return size(...) end
+    fn()
+    C_Container.GetContainerNumSlots = size
+    return n / #S.Bags()
+end
+
+test("the bags are read once per bag update, and not at all for a spell, buff or cooldown event", function()
+    Mock.spells[6201], Mock.spells[693], Mock.spells[28176] = "Create Healthstone", "Create Soulstone", "Fel Armor"
+    Mock.Fire("SPELLS_CHANGED")
+    Mock.itemNames[2589], Mock.itemNames[5512] = "Linen Cloth", "Minor Healthstone"
+    Mock.SetBag(0, 0, 16, { { 6265, 7 }, { 2589, 3 }, { 5512, 1 } })
+    Mock.onBags = nil -- from here only the game's own events say that the bags changed
+    local ok, err = pcall(function()
+        eq(reads(T.Bags), 1, "a bag update")
+        for _, ev in ipairs({ "SPELL_UPDATE_USABLE", "SPELL_UPDATE_COOLDOWN" }) do
+            eq(reads(function() Mock.Fire(ev) end), 0, ev)
+        end
+        eq(reads(function() Mock.Fire("UNIT_AURA", "player") end), 0, "UNIT_AURA")
+        Mock.bags[0].items[1].stackCount = 9
+        T.Bags()
+        eq(SK.orb.total:GetText(), "9", "a bag update shows the new count")
+        Mock.bags[0].items[1].stackCount = 8
+        Mock.Fire("BAG_UPDATE", 0)
+        eq(S.Scan().total, 8, "asked between the event and the bundled redraw: already the new bags")
+        T.StartCombat()
+        eq(reads(T.Bags), 1, "a bag update in combat")
+        eq(reads(function() Mock.Fire("SPELL_UPDATE_USABLE") end), 0, "a spell event in combat")
+        T.EndCombat()
+    end)
+    function Mock.onBags() S.Forget() end
+    check(ok, tostring(err))
+end)
+
+test("health, mana and buff events are only asked for the player", function()
+    local units = 0
+    for _, f in ipairs(Mock.frames) do
+        for ev, unit in pairs(f.events) do
+            if ev:find("^UNIT_") then
+                units = units + 1
+                eq(unit, "player", ev)
+            end
+        end
+    end
+    check(units >= 8, "found the unit events: " .. units)
+end)

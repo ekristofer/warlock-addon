@@ -31,8 +31,9 @@ local function describe(st)
     return "No " .. st.title .. " in your bags"
 end
 
--- The two lines under the orb: "Soulstone · 24m" / "on yourself", in the state's colour.
-function SK.SetStoneText(st, stone)
+-- The two lines under the orb: "Soulstone · 24m" / "on yourself", in the state's colour. canMake is false when this
+-- character knows no spell that makes the stone.
+function SK.SetStoneText(st, stone, canMake)
     local orb = SK.orb
     if not orb then return end
     local c, title, sub
@@ -48,7 +49,7 @@ function SK.SetStoneText(st, stone)
         c = { 0.85, 0.7, 1 }
     else
         title = stone.title .. " \194\183 not made"
-        sub = "right-click the gem to make one"
+        sub = canMake and "right-click the gem to make one" or "you can't make one yet"
         c = { 0.6, 0.6, 0.6 }
     end
     orb.stoneTitle:SetText(title)
@@ -84,6 +85,7 @@ function SK.BuildGem(orb)
     Style.RoundHighlight(g, RING)
 
     g:SetScript("OnEnter", function(self)
+        SK.UpdateFade(true)
         if not self.status then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(self.status.title)
@@ -101,7 +103,19 @@ function SK.BuildGem(orb)
     g:SetScript("OnLeave", function() GameTooltip:Hide() end)
     SK.gem = g
     SK.UpdateGem()
+    SK.SoulstoneTimer()
     return g
+end
+
+-- Counts the minutes down and notices when our soulstone runs out, every TICK seconds. Started once, with the gem;
+-- each run schedules the next, also when one fails.
+local TICK = 15
+function SK.SoulstoneTimer()
+    if not (C_Timer and C_Timer.After) then return end
+    C_Timer.After(TICK, function()
+        if SK.db.soulstone then SK.Safe("the soulstone timer", SK.UpdateGem) end
+        SK.SoulstoneTimer()
+    end)
 end
 
 -- Sets what the clicks do: left uses the chosen stone from the bags (by item ID), right casts its create spell when
@@ -113,7 +127,7 @@ function SK.ApplyGem()
     local key = SK.Stones.Choice()
     local spell = SK.Stones.CreateName(SK.Stones.Get(key))
     local _, itemId = SK.Stones.Find(key)
-    g.spellName, g.useItem = spell, itemId
+    g.spellName, g.useItem, g.spellKey = spell, itemId, key
     -- Nothing plain (type, spell, item): those would answer every mouse button.
     g:SetAttribute("type", nil)
     g:SetAttribute("spell", nil)
@@ -139,11 +153,16 @@ function SK.ApplyGem()
     g:SetAttribute("spell2", spell)
 end
 
--- Redraws the gem from the chosen stone and the bags. Called from SK.Refresh, after a cast, and on
--- SPELLS_CHANGED.
+-- Redraws the gem from the chosen stone and the bags. Called from SK.Refresh, after a cast, on SPELLS_CHANGED and by
+-- the soulstone timer. Whichever stone the gem tracks, it says when our soulstone has run out.
 function SK.UpdateGem()
     local g = SK.gem
     if not g then return end
+    local expired = SK.Soulstone.Expire(SK.Soulstone.Now())
+    if expired and SK.db.notify.soulstoneExpired then
+        SK.Print("your soulstone on " .. expired .. " has run out")
+    end
+    SK.ApplyGem()
     local key = SK.Stones.Choice()
     local stone = SK.Stones.Get(key)
     local count = SK.Stones.Count(key)
@@ -158,23 +177,21 @@ function SK.UpdateGem()
     end
     st.title = stone.title
     g.status = st
-    SK.SetStoneText(st, stone)
-    if st.expiredOn and SK.db.notify.soulstoneExpired then
-        SK.Print("your soulstone on " .. st.expiredOn .. " has run out")
-    end
+    -- In combat the spells are not asked about, so for a stone picked in combat we don't know yet: assume it can be made.
+    SK.SetStoneText(st, stone, g.spellKey ~= key or g.spellName ~= nil)
 
     local look = LOOKS[st.state]
     g.look = st.state
     SK.Style.Paint(g.border, look.ring)
     SK.Style.Paint(g.fill, look.fill)
     SK.Style.Recolor(g.symbol, look.symbol)
-    SK.ApplyGem()
 end
 
 -- Changes the tracked stone and saves the choice.
 function SK.SetGemStone(key)
     SK.db.gemStone = key
     SK.UpdateGem()
+    if SK.RefreshSettings then SK.RefreshSettings() end
 end
 
 -- Lines for `/sk gem status`: the chosen stone, whether its create spell works here, and where the gem is.

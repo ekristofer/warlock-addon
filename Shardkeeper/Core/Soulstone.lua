@@ -31,18 +31,6 @@ local function track(name)
 end
 Soulstone.UNKNOWN_TARGET = "your target"
 
--- Called for every spell the player finishes casting. Starts the timer when it was a soulstone cast; the
--- game's name for the spell is checked, so a wrong spell ID cannot start it. Returns true when it did.
-function Soulstone.OnCast(spellID, target)
-    -- In combat the spell ID can be secret: then the cast is not tracked here, but a Soulstone used from our own
-    -- buttons is still caught when it leaves the bags (Soulstone.Clicked, Soulstone.BagsChanged).
-    if SK.Compat.Secret(spellID) or not spellID or SK.Compat.SpellName(spellID) ~= Soulstone.SPELL_NAME then return false end
-    local name = target or UnitName("target")
-    if SK.Compat.Secret(name) or not name then name = "yourself" end
-    track(name)
-    return true
-end
-
 -- Who a Soulstone used now would go on: the macro's [@target,help,nodead][@player]. Unit answers may be secret in
 -- combat; then the target is "your target" when there is one we can't read.
 local function aimedAt()
@@ -62,18 +50,36 @@ end
 -- How long after a click a Soulstone leaving the bags still counts as that click (the cast takes about 3 seconds).
 Soulstone.CLICK_SECS = 10
 
--- A left-click on one of our "use a Soulstone" buttons (the gem, the Soulstone button in Stones). Remembers the target and the
--- bag count; when the stone leaves the bags soon after, it was used (Soulstone.BagsChanged). In combat this is the
--- only way to know: the game hides which spell was cast.
+-- A left-click on one of our "use a Soulstone" buttons (the gem, the Soulstone button in Stones). Remembers the target
+-- and the bag count; when the stone leaves the bags soon after, it was used (Soulstone.BagsChanged). In combat this is
+-- the only way to know: the game hides which spell was cast.
 function Soulstone.Clicked()
     Soulstone.pending = { target = aimedAt(), at = Soulstone.Now(), count = Soulstone.BagCount() }
 end
 
+-- The last click on one of those buttons, while it is recent enough to be the cast going on now.
+local function recentClick()
+    local p = Soulstone.pending
+    if p and Soulstone.Now() - p.at <= Soulstone.CLICK_SECS then return p end
+    return nil
+end
+
+-- Called for every spell the player finishes casting. Starts the timer when it was a soulstone cast; the
+-- game's name for the spell is checked, so a wrong spell ID cannot start it. Returns true when it did.
+-- Who it went on was settled at the click, about 3 seconds before: the target may be another one by now.
+function Soulstone.OnCast(spellID)
+    -- In combat the spell ID can be secret: then the cast is not tracked here, but a Soulstone used from our own
+    -- buttons is still caught when it leaves the bags (Soulstone.Clicked, Soulstone.BagsChanged).
+    if SK.Compat.Secret(spellID) or not spellID or SK.Compat.SpellName(spellID) ~= Soulstone.SPELL_NAME then return false end
+    local click = recentClick()
+    track(click and click.target or aimedAt())
+    return true
+end
+
 -- Called by the bundled bag handler. Returns true when a clicked Soulstone left the bags and is now tracked.
 function Soulstone.BagsChanged()
-    local p = Soulstone.pending
-    if not p then return false end
-    if Soulstone.Now() - p.at > Soulstone.CLICK_SECS then
+    local p = recentClick()
+    if not p then
         Soulstone.pending = nil
         return false
     end
@@ -88,25 +94,25 @@ end
 --   { state = "out", minutes = 27, target = "Bob" }   our soulstone is on someone (green)
 --   { state = "bag", count = 2 }                      soulstones in the bags (purple)
 --   { state = "none" }                                neither (grey)
--- An expired soulstone is forgotten here, and the result then carries expiredOn = the target's name, once.
--- Our own soulstone is shown before the bags.
+-- Our own soulstone is shown before the bags. One that ran out does not count; Soulstone.Expire forgets it.
 function Soulstone.Status(now, bagCount)
-    local expiredOn
     local s = SK.db and SK.db.soulstone
-    if s and s.startedAt then
-        local left = s.startedAt + Soulstone.DURATION - now
-        if left > 0 then
-            return { state = "out", minutes = math.ceil(left / 60), target = s.target }
-        end
-        SK.db.soulstone = nil
-        expiredOn = s.target
-    end
-    local result
-    if bagCount and bagCount > 0 then
-        result = { state = "bag", count = bagCount }
-    else
-        result = { state = "none" }
-    end
-    result.expiredOn = expiredOn
-    return result
+    local left = s and s.startedAt + Soulstone.DURATION - now or 0
+    if left > 0 then return { state = "out", minutes = math.ceil(left / 60), target = s.target } end
+    if bagCount and bagCount > 0 then return { state = "bag", count = bagCount } end
+    return { state = "none" }
+end
+
+-- A soulstone that ran out longer ago than this (while you were logged out) is forgotten without a message.
+Soulstone.STALE_SECS = 5 * 60
+
+-- Forgets our soulstone once it has run out, whichever stone the gem tracks. Returns the target's name once, when it
+-- ran out just now.
+function Soulstone.Expire(now)
+    local s = SK.db and SK.db.soulstone
+    if not s then return nil end
+    local over = now - (s.startedAt + Soulstone.DURATION)
+    if over < 0 then return nil end
+    SK.db.soulstone = nil
+    return over <= Soulstone.STALE_SECS and s.target or nil
 end

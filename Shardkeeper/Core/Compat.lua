@@ -63,7 +63,21 @@ function Compat.KnownName(v)
     return nil
 end
 
--- The spells in the character's spellbook, as { name, id }, read with whichever spellbook functions this client has.
+-- The rank in a name or a spellbook line, as a number to compare: "Shadow Ward (Rank 3)" is 3, and the stones go
+-- Minor, Lesser, (no word), Greater, Major, Master.
+local QUALITY = { minor = 1, lesser = 2, greater = 4, major = 5, master = 6 }
+function Compat.Rank(text)
+    if type(text) ~= "string" then return 3 end
+    local n = text:match("%d+")
+    if n then return tonumber(n) end
+    for word in text:lower():gmatch("%a+") do
+        if QUALITY[word] then return QUALITY[word] end
+    end
+    return 3
+end
+
+-- The spells in the character's spellbook, as { name, id, sub }, sub being the rank line under the name when the client
+-- keeps it apart, read with whichever spellbook functions this client has.
 -- Empty when it has none. Read once and kept until the spells change (Compat.ForgetSpellBook, on SPELLS_CHANGED).
 local book
 function Compat.ForgetSpellBook()
@@ -74,9 +88,10 @@ function Compat.SpellBook()
     if book then return book end
     local list = {}
     book = list
-    local function add(name, id)
+    local function add(name, id, sub)
         if Secret(name) or Secret(id) then return end
-        if name and id then list[#list + 1] = { name = name, id = id } end
+        if Secret(sub) or sub == "" then sub = nil end
+        if name and id then list[#list + 1] = { name = name, id = id, sub = sub } end
     end
     if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo
         and C_SpellBook.GetSpellBookItemInfo then
@@ -87,7 +102,7 @@ function Compat.SpellBook()
                 local first = (info.itemIndexOffset or 0) + 1
                 for i = first, first + (info.numSpellBookItems or 0) - 1 do
                     local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
-                    if type(item) == "table" then add(item.name, item.spellID or item.actionID) end
+                    if type(item) == "table" then add(item.name, item.spellID or item.actionID, item.subName) end
                 end
             end
         end
@@ -95,13 +110,13 @@ function Compat.SpellBook()
         for tab = 1, GetNumSpellTabs() or 0 do
             local _, _, offset, count = GetSpellTabInfo(tab)
             for i = (offset or 0) + 1, (offset or 0) + (count or 0) do
-                local name, id
-                if GetSpellBookItemName then name = GetSpellBookItemName(i, "spell") end
+                local name, id, sub
+                if GetSpellBookItemName then name, sub = GetSpellBookItemName(i, "spell") end
                 if GetSpellBookItemInfo then
                     local _, sid = GetSpellBookItemInfo(i, "spell")
                     id = sid
                 end
-                add(name, id)
+                add(name, id, sub)
             end
         end
     end
@@ -109,7 +124,7 @@ function Compat.SpellBook()
 end
 
 -- The ID of a known spell with this name (or this name plus a rank in brackets), found by the name alone: the game's
--- lookup by name first, then the spellbook. For spells whose IDs on this client are not in our lists (WoW Forever has
+-- lookup by name first, then the highest rank in the spellbook. For spells whose IDs on this client are not in our lists (WoW Forever has
 -- some the old lists lack). Nil when the character does not have it.
 function Compat.SpellIdByName(name)
     if not name then return nil end
@@ -122,10 +137,15 @@ function Compat.SpellIdByName(name)
     end
     if Secret(id) then id = nil end
     if id and Compat.IsSpellKnown(id) then return id end
+    local best, bestRank
     for _, s in ipairs(Compat.SpellBook()) do
-        if s.name == name or Compat.BaseName(s.name) == name then return s.id end
+        if (s.name == name or Compat.BaseName(s.name) == name) and Compat.IsSpellKnown(s.id) then
+            -- with equal or no ranks the later line wins: the spellbook lists the ranks upwards
+            local rank = Compat.Rank(s.sub or s.name:match("%b()%s*$"))
+            if not best or rank >= bestRank then best, bestRank = s.id, rank end
+        end
     end
-    return nil
+    return best
 end
 
 -- The first variant in the list that KnownName accepts, and the game's name for it. Lists are written highest rank

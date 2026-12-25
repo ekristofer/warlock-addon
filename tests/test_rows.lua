@@ -295,7 +295,7 @@ test("a stone in the bags shows its button even when this character cannot make 
     local b = button("stones", 693)
     check(b:IsShown(), "shown to use the stone")
     eq(b:GetAttribute("type1"), "macro")
-    eq(b:GetAttribute("type2"), nil, "nothing to make")
+    eq(b:GetAttribute("type2"), "none", "nothing to make")
 end)
 
 test("a stone made in combat switches the button to using it after combat, with nothing protected changed", function()
@@ -345,4 +345,91 @@ test("a missing armour pulses amber; a demon that is out glows steady gold", fun
     Mock.Fire("UNIT_AURA", "player")
     check(not armour.edge:IsShown(), "no glow with armour up")
     check(not armour.pulse:IsPlaying(), "and no pulse")
+end)
+
+-- 1.0.1
+
+-- Every row's middle and edges on screen, from the orb's top left corner, at a size in percent.
+local function rowBoxes(size)
+    SK.db.rows.size = size
+    SK.Rows.Apply()
+    local s, list = size / 100, {}
+    for _, rf in ipairs(SK.Rows.rows) do
+        if rf:IsShown() then
+            local _, _, _, _, y = rf:GetPoint()
+            local _, _, _, _, cat = rf.cat:GetPoint()
+            list[#list + 1] = { top = y * s, bottom = (y - rf:GetHeight()) * s, cat = cat }
+        end
+    end
+    return list
+end
+
+local function aSpellPerGroup()
+    known({ [28176] = "Fel Armor", [688] = "Summon Imp", [6201] = "Create Healthstone", [698] = "Ritual of Summoning" })
+end
+
+test("open rows never overlap, at any size, and stay beside their group button", function()
+    aSpellPerGroup()
+    for _, size in ipairs({ 80, 100, 125 }) do
+        local boxes = rowBoxes(size)
+        eq(#boxes, 4)
+        for i, b in ipairs(boxes) do
+            if i > 1 then check(boxes[i - 1].bottom >= b.top - 0.01, size .. "%: row " .. i .. " overlaps the one above") end
+            local off = math.abs((b.top + b.bottom) / 2 - b.cat)
+            check(off <= (size > 100 and 6.51 or 0.01), size .. "%: row " .. i .. " is " .. off .. " px off its button")
+        end
+    end
+end)
+
+test("one open row sits exactly beside its button at every size, on both sides", function()
+    aSpellPerGroup()
+    for _, side in ipairs({ "right", "left" }) do
+        SK.db.rows.open = side
+        for i, key in ipairs({ "buffs", "demons", "stones", "utility" }) do
+            SK.db.folded = { [key] = false }
+            for _, size in ipairs({ 80, 100, 125 }) do
+                local b = rowBoxes(size)[1]
+                check(math.abs((b.top + b.bottom) / 2 - b.cat) < 0.01, key .. " at " .. size .. "%, " .. side)
+            end
+        end
+    end
+end)
+
+test("the group buttons stay on their places at every size", function()
+    aSpellPerGroup()
+    for _, size in ipairs({ 80, 125 }) do
+        for i, b in ipairs(rowBoxes(size)) do eq(b.cat, -60 + SK.Rows.SPOTS[i][2], "button " .. i .. " at " .. size .. "%") end
+    end
+end)
+
+test("a click on the orb goes by the groups you can see", function()
+    known({ [28176] = "Fel Armor", [688] = "Summon Imp" }) -- nothing in Stones and Utility
+    SK.db.folded = { buffs = true, demons = true, stones = false, utility = false }
+    SK.Rows.Apply()
+    SK.Rows.ToggleAll()
+    eq(SK.Rows.IsFolded("buffs"), false, "empty groups do not count as open: the first click opens")
+    SK.db.rows.shown.demons = false
+    SK.db.folded = { buffs = true, demons = false, stones = true, utility = true }
+    SK.Rows.Apply()
+    SK.Rows.ToggleAll()
+    eq(SK.Rows.IsFolded("buffs"), false, "nor does a group switched off in the settings")
+end)
+
+test("a spell found only in the spellbook is cast at its highest known rank", function()
+    local info = C_Spell.GetSpellInfo
+    C_Spell.GetSpellInfo = function(id) if type(id) == "number" then return info(id) end end -- no lookup by name
+    Mock.book = { { "Create Healthstone (Greater)", 99003 }, { "Create Healthstone (Major)", 99002 },
+        { "Create Healthstone (Minor)", 99001 }, { "Create Healthstone (Master)", 99004 } }
+    known({ [99001] = "Create Healthstone (Minor)", [99002] = "Create Healthstone (Major)",
+        [99003] = "Create Healthstone (Greater)" }) -- Master is listed but not learnt
+    eq(button("stones", 6201):GetAttribute("spell1"), "Create Healthstone (Major)")
+end)
+
+test("ranks compare by number, by word, and by nothing", function()
+    local R = SK.Compat.Rank
+    eq(R("Rank 7"), 7)
+    check(R("Minor Healthstone") < R("Lesser Healthstone") and R("Lesser Healthstone") < R("Healthstone")
+        and R("Healthstone") < R("Greater Healthstone") and R("Greater Healthstone") < R("Major Healthstone")
+        and R("Major Healthstone") < R("Master Healthstone"), "Minor to Master")
+    eq(R(nil), R("Healthstone"))
 end)

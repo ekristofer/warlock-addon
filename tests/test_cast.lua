@@ -61,7 +61,7 @@ test("a buff button has no right-click action", function()
     known({ [28176] = "Fel Armor" })
     local b = button("buffs", 28176)
     eq(b:GetAttribute("type1"), "spell")
-    eq(b:GetAttribute("type2"), nil)
+    eq(b:GetAttribute("type2"), "none", "with no type of its own a right click would use the plain one and cast too")
     eq(b:GetAttribute("spell2"), nil)
 end)
 

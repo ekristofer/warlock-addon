@@ -2,7 +2,8 @@
 -- shows the name (in its class colour), the word typed, the wait, a Summon button and an X.
 -- Summon is a secure macro: it targets the person, casts Ritual of Summoning and says in party or raid
 -- "Summoning <name>, please click". A person leaves the queue when they stand within interaction range (checked
--- every 15 seconds and when the group changes), or when X is clicked. The pop-up hides when the queue is empty.
+-- every 15 seconds and when the group changes), when they leave the group, or when X is clicked. The pop-up hides
+-- when the queue is empty.
 -- The pop-up holds secure Summon buttons, so the game treats the pop-up and its rows as protected: in combat they
 -- cannot be shown, hidden, moved or resized, and the macros cannot change. So in combat the rows stay exactly where
 -- they are (a click can never summon the wrong person, because no row changes hands), only text changes: someone who
@@ -28,7 +29,8 @@ Q.EVENTS = {
 local RITUAL = "Ritual of Summoning"
 local HEADER, ROW_H, ROW_W, GAP, FOOTER = 26, 30, 280, 2, 22
 
-local entries = {}  -- { name, full, word, time, colour }; name has no realm, full is as the chat gave it
+local entries = {}  -- { name, full, word, time, colour, grouped }; name has no realm, full is as the chat gave it,
+                    -- grouped once they were seen in our group
 local rows = {}     -- the Q.MAX_ROWS row frames, top to bottom
 local frame, title
 local tick          -- range check and wait-time update, defined below
@@ -41,10 +43,27 @@ function Q.ShortName(name)
     return base or (name or "")
 end
 
+-- The realm in a name ("Aldrin Holloway-Stormwind"), else our own realm, since the game leaves that one out. Nil when
+-- this client does not say which realm is ours.
+local function realmOf(name)
+    local realm = (name or ""):match("%-([^%-]*)$")
+    if realm and realm ~= "" then return realm end
+    local own = GetNormalizedRealmName and GetNormalizedRealmName()
+    if SK.Compat.Secret(own) or own == "" then return nil end
+    return own
+end
+
+-- Whether two names, with or without a realm, are the same person. A realm we don't know matches any.
+function Q.SamePerson(a, b)
+    if Q.ShortName(a) ~= Q.ShortName(b) then return false end
+    local ra, rb = realmOf(a), realmOf(b)
+    return ra == nil or rb == nil or ra == rb
+end
+
 -- The keyword the message is, or nil. Whole message only, ignoring case, spaces around it and repeated spaces inside.
 function Q.Keyword(message)
     local text = tostring(message or ""):gsub("%s+", " ")
-    text = text:match("^%s*(.-)%s*$"):lower()
+    text = SK.Settings.Lower(text:match("^%s*(.-)%s*$"))
     for _, k in ipairs(SK.db.summon.keywords) do
         if text == k then return k end
     end
@@ -61,13 +80,36 @@ local function groupUnits()
     return units
 end
 
--- The group unit for a name (without realm), or nil when that person is not in our group.
+-- A unit's name with its realm when that is another one than ours ("Aldrin Holloway-Stormwind"), or nil while the game
+-- does not give it (nobody there, still loading, or hidden in combat).
+local function unitName(unit)
+    local name, realm = UnitName(unit)
+    if SK.Compat.Secret(name) or not name or name == UNKNOWNOBJECT then return nil end
+    if SK.Compat.Secret(realm) or not realm or realm == "" then return name end
+    return name .. "-" .. realm
+end
+
+-- The group unit for a person's name, and the name the game has for it. Nil when that person is not in our group.
 local function unitFor(name)
     for _, u in ipairs(groupUnits()) do
-        local n = UnitName(u)
-        if not SK.Compat.Secret(n) and n and Q.ShortName(n) == name then return u end
+        local n = unitName(u)
+        if n and Q.SamePerson(n, name) then return u, n end
     end
     return nil
+end
+
+-- Whether every member of our group can be read by name now. While people load in, some can't, and then nobody is
+-- taken to have left. Also true when we are in no group.
+local function rosterKnown()
+    local named = 0
+    for _, u in ipairs(groupUnits()) do
+        if unitName(u) then named = named + 1 end
+    end
+    local size = 0
+    if GetNumGroupMembers then size = GetNumGroupMembers() end
+    if SK.Compat.Secret(size) then return false end
+    if not (IsInRaid and IsInRaid()) and size > 0 then size = size - 1 end -- a party's units leave us out
+    return named >= size
 end
 
 local function classColour(unit)
@@ -79,7 +121,7 @@ local function classColour(unit)
     end
     local c = token and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
     if c then return { c.r, c.g, c.b } end
-    return { 1, 1, 1 }
+    return nil
 end
 
 -- The zone a group member is in, or nil when the client does not say. GUESS: GetRaidRosterInfo's zone in a raid, and
@@ -104,7 +146,7 @@ end
 
 -- The second line of a row: zone (when known), the word typed and the wait.
 function Q.InfoText(e)
-    local zone = Q.ZoneOf(unitFor(e.name))
+    local zone = Q.ZoneOf((unitFor(e.full)))
     return (zone and (zone .. " \194\183 ") or "") .. "typed \"" .. e.word .. "\" \194\183 " .. Q.WaitText(e)
 end
 
@@ -116,10 +158,15 @@ end
 
 -- The macro the Summon button runs. Targets the person, casts the ritual and, when they are in our group,
 -- says so in party or raid. Whisperers who are not in the group get no announcement (a guess, see the PR).
+-- The old target is cleared first and only the exact name counts: a person who can't be targeted leaves us with no
+-- target, so the ritual never goes to whoever was targeted before. A group member is targeted by the name the game has
+-- for them, which leaves our own realm out.
 local function macroFor(e)
     if not e then return nil end
-    local lines = { "/target " .. e.full, "/cast " .. RITUAL }
-    if unitFor(e.name) and SK.db.notify.summonGroup then
+    local unit, name = unitFor(e.full)
+    local target = SLASH_TARGET_EXACT1 and "/targetexact " or "/target "
+    local lines = { "/cleartarget", target .. (name or e.full), "/cast " .. RITUAL }
+    if unit and SK.db.notify.summonGroup then
         local channel = (IsInRaid and IsInRaid()) and "/raid " or "/party "
         lines[#lines + 1] = channel .. "Summoning " .. e.name .. ", please click"
     end
@@ -138,24 +185,20 @@ end
 -- Adds a person who typed a keyword. Returns true when they joined. Our own messages do not count.
 function Q.Add(sender, word)
     local name = Q.ShortName(sender)
-    if name == "" or name == Q.ShortName(UnitName("player")) then return false end
+    if name == "" or Q.SamePerson(sender, UnitName("player")) then return false end
     for _, e in ipairs(entries) do
-        if e.name == name then return false end
+        if Q.SamePerson(e.full, sender) then return false end
     end
-    local unit = unitFor(name)
-    entries[#entries + 1] = {
-        name = name, full = sender, word = word, time = time(),
-        colour = unit and classColour(unit) or { 1, 1, 1 },
-    }
+    entries[#entries + 1] = { name = name, full = sender, word = word, time = time(), colour = { 1, 1, 1 } }
     if InCombatLockdown() then SK.Print(name .. " wants a summon. The queue shows them when combat ends.") end
     Q.Refresh()
     return true
 end
 
--- Takes one person out of the queue, by name. Returns true when they were there.
-function Q.Remove(name)
+-- Takes one person out of the queue, by their entry. Returns true when they were there.
+function Q.Remove(entry)
     for i, e in ipairs(entries) do
-        if e.name == name then
+        if e == entry then
             table.remove(entries, i)
             Q.Refresh()
             return true
@@ -169,14 +212,29 @@ function Q.Clear()
     Q.Refresh()
 end
 
--- Drops everyone who is now within range. Returns true when anyone was dropped.
+-- Gives everyone who is in our group their class colour, also those who whispered first and joined later.
+local function match()
+    for _, e in ipairs(entries) do
+        local unit = unitFor(e.full)
+        if unit then
+            e.grouped = true
+            local c = classColour(unit)
+            if c then e.colour = c end
+        end
+    end
+end
+
+-- Drops everyone who is now within range, and everyone who was in our group and left it. Returns true when anyone was
+-- dropped.
 function Q.Sweep()
     local dropped = false
+    local known = rosterKnown()
     for i = #entries, 1, -1 do
-        local u = unitFor(entries[i].name)
+        local u = unitFor(entries[i].full)
         local near = false
         if u and CheckInteractDistance then near = CheckInteractDistance(u, Q.RANGE) end
-        if not SK.Compat.Secret(near) and near then
+        local left = not u and entries[i].grouped and known
+        if left or (not SK.Compat.Secret(near) and near) then
             table.remove(entries, i)
             dropped = true
         end
@@ -200,6 +258,11 @@ end
 local function footerText()
     local total = SK.lastScan and SK.lastScan.total or 0
     return total .. " shard" .. (total == 1 and "" or "s") .. " \194\183 needs 2 helpers at the portal"
+end
+
+-- Called when the shards were counted again (SK.Refresh). Text only, so also in combat.
+function Q.UpdateFooter()
+    if frame then frame.footer:SetText(footerText()) end
 end
 
 -- In combat: text only. Rows keep their person; one who left is greyed out. Laid out properly when combat ends.
@@ -230,6 +293,7 @@ end
 -- text changes (see refreshInCombat).
 function Q.Refresh()
     if not frame then return end
+    match()
     if InCombatLockdown() then return refreshInCombat() end
     pending = false
 
@@ -288,7 +352,7 @@ local function buildRow(i)
     row.x:SetPoint("RIGHT", row, "RIGHT", -2, 0)
     row.x:SetText("X")
     row.x:SetScript("OnClick", function()
-        if row.entry then Q.Remove(row.entry.name) end
+        if row.entry then Q.Remove(row.entry) end
     end)
 
     -- The Summon button: a secure unit button running the row's macro. Drawn only: border and fill textures and a
@@ -334,6 +398,7 @@ function SK.BuildQueue()
     frame = CreateFrame("Frame", "ShardkeeperQueue", UIParent)
     -- The normal strata (as the orb), so other windows cover it; a higher level keeps it over the orb.
     frame:SetFrameLevel(orb:GetFrameLevel() + 30)
+    frame:SetClampedToScreen(true) -- it hangs under the orb, which may stand at the bottom of the screen
     frame:SetPoint("TOP", orb, "BOTTOM", 0, -6)
     frame:SetSize(ROW_W, HEADER)
 

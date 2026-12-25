@@ -15,7 +15,8 @@ function T.Reset()
     SK.minimap = nil
     SK.deleteArmedAt = nil
     SK.lowWarned = nil
-    SK.bagTimer, SK.shownPending, SK.resetPending = false, false, false
+    SK.bagTimer, SK.shownPending, SK.resetPending, SK.fadeTimer, SK.fighting = false, false, false, false, false
+    if SK.Shards and SK.Shards.Forget then SK.Shards.Forget() end
     if SK.Shards and SK.Shards.ClearWaiting then SK.Shards.ClearWaiting() end
     if SK.Compat and SK.Compat.ForgetSpellBook then SK.Compat.ForgetSpellBook() end
     SK.strict = true -- the safety net (SK.Safe) re-raises in tests instead of printing
@@ -29,6 +30,23 @@ function T.Reset()
         SK.db.folded = { buffs = false, demons = false, stones = false, utility = false }
         SK.Rows.Apply()
     end
+end
+
+-- In the game every change to the bags sends BAG_UPDATE at once. Many tests set a bag and then redraw or count
+-- directly, so setting one also makes the addon forget its last reading. (A test of the event itself turns this off.)
+function Mock.onBags()
+    if SK.Shards and SK.Shards.Forget then SK.Shards.Forget() end
+end
+
+-- Combat as the game starts and ends it: PLAYER_REGEN_DISABLED comes a moment before InCombatLockdown() is true, and
+-- PLAYER_REGEN_ENABLED after it is false again.
+function T.StartCombat()
+    Mock.Fire("PLAYER_REGEN_DISABLED")
+    Mock.inCombat = true
+end
+function T.EndCombat()
+    Mock.inCombat = false
+    Mock.Fire("PLAYER_REGEN_ENABLED")
 end
 
 -- A bag update as the game sends it, and the short wait after which the addon reads the bags (they are bundled).

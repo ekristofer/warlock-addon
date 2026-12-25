@@ -117,3 +117,65 @@ test("a rescue spell with a different name does not count as a soulstone", funct
     check(not SK.Soulstone.OnCast(SOULSTONE_SPELL, "Bob"), "not our spell")
     eq(SK.db.soulstone, nil)
 end)
+
+-- The clock, who the stone went on, and the message when it runs out (1.0.1)
+
+local function said(text)
+    local n = 0
+    for _, line in ipairs(Mock.prints) do if line:find(text, 1, true) then n = n + 1 end end
+    return n
+end
+
+test("the minutes count down by themselves", function()
+    known()
+    cast(SOULSTONE_SPELL, "player", "Bob")
+    Mock.Flush(10 * 60)
+    eq(SK.orb.stoneTitle:GetText(), "Soulstone \194\183 20m")
+end)
+
+test("a soulstone that runs out is said once, by itself", function()
+    known()
+    cast(SOULSTONE_SPELL, "player", "Bob")
+    Mock.Flush(31 * 60)
+    eq(said("your soulstone on Bob has run out"), 1)
+    eq(SK.gem.status.state, "none")
+end)
+
+test("it is also said while the gem tracks another stone", function()
+    known()
+    cast(SOULSTONE_SPELL, "player", "Bob")
+    SK.SetGemStone("healthstone")
+    Mock.Flush(31 * 60)
+    eq(said("your soulstone on Bob has run out"), 1)
+    SK.SetGemStone("soulstone")
+    eq(said("has run out"), 1, "and not again when the gem is switched back")
+end)
+
+test("one that ran out while you were away is forgotten without a word", function()
+    SK.db.soulstone = { target = "Bob", startedAt = 0 }
+    Mock.now = 3 * 24 * 3600
+    SK.UpdateGem()
+    eq(SK.db.soulstone, nil)
+    eq(said("has run out"), 0)
+end)
+
+test("with an enemy targeted the stone went on you, also out of combat", function()
+    known()
+    SK.db.notify.soulstoneGroup = true
+    Mock.group = { { name = "Ann X", token = "PALADIN" } }
+    Mock.targetFriendly = false
+    cast(SOULSTONE_SPELL, "player", "Grim Boar")
+    eq(SK.db.soulstone.target, "yourself")
+    eq(#Mock.sent, 0, "nothing said in group chat")
+end)
+
+test("a target changed during the cast does not change who got it", function()
+    known()
+    Mock.SetBag(1, 0, 16, { { 5232, 1 } })
+    SK.Refresh()
+    Mock.targetName = "Bob Priest"
+    Mock.Click(SK.gem, "LeftButton")
+    Mock.now = Mock.now + 3
+    cast(SOULSTONE_SPELL, "player", "Cy Rogue")
+    eq(SK.db.soulstone.target, "Bob Priest")
+end)

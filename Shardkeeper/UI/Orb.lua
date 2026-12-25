@@ -83,31 +83,54 @@ local function plural(n, word)
     return n .. " " .. word .. (n == 1 and "" or "s")
 end
 
--- Whether the mouse is over the orb or anything on it (the rows and the gem).
+-- Whether the mouse is over the orb's disc or anything shown on it (the rows, the group buttons, the gem, Delete).
 local function hovered()
-    if not SK.orb then return false end
-    local list = { SK.orb, SK.gem }
+    local orb = SK.orb
+    if not orb then return false end
+    if MouseIsOver(orb, 0, HEIGHT - SIZE, 0, 0) then return true end -- the disc, not the lines of text under it
+    local list = { orb.delete }
+    list[#list + 1] = SK.gem
     for _, rf in ipairs(SK.Rows and SK.Rows.rows or {}) do
         list[#list + 1] = rf
         list[#list + 1] = rf.cat
     end
     for _, f in ipairs(list) do
-        if f and MouseIsOver(f) then return true end
+        if f:IsShown() and MouseIsOver(f) then return true end
     end
     return false
 end
 
--- Fades the orb out of combat until the mouse is over it, when the setting is on.
-function SK.UpdateFade()
+-- Fades the orb out of combat until the mouse is over it, when the setting is on. over = true when the mouse just
+-- entered one of its buttons. While the mouse keeps the orb solid it is looked at again every FADE_CHECK seconds: the
+-- gaps between the buttons have no "mouse left" event of their own.
+local FADE_CHECK = 0.2
+function SK.UpdateFade(over)
     local orb = SK.orb
     if not orb then return end
-    local dim = SK.db.fade and not InCombatLockdown() and not hovered()
-    orb:SetAlpha(dim and FADED or 1)
+    local fading = SK.db.fade and not SK.InCombat()
+    local solid = not fading or over == true or hovered()
+    orb:SetAlpha(solid and 1 or FADED)
+    if fading and solid and not SK.fadeTimer and C_Timer and C_Timer.After then
+        SK.fadeTimer = true
+        C_Timer.After(FADE_CHECK, function()
+            SK.fadeTimer = false
+            SK.Safe("the fade", SK.UpdateFade)
+        end)
+    end
 end
 
--- Checked again shortly after the mouse leaves, since leaving one child can be entering another.
-local function recheckFade()
-    if C_Timer and C_Timer.After then C_Timer.After(0.1, SK.UpdateFade) else SK.UpdateFade() end
+-- Puts the orb down where it was dragged and saves the place. Only when a move is really going on: the game also ends
+-- a "drag" that never moved anything (a locked orb, or in combat). Combat ends a move (PLAYER_REGEN_DISABLED), since
+-- the orb holds secure buttons and can't be put down once the game locks them.
+function SK.FinishMove()
+    local orb = SK.orb
+    if not (orb and orb.dragging) or InCombatLockdown() then return end
+    orb.dragging = false
+    orb:StopMovingOrSizing()
+    SK.SavePosition(orb)
+    local pos = SK.db.pos
+    orb:ClearAllPoints()
+    orb:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
 end
 
 function SK.BuildOrb()
@@ -118,26 +141,23 @@ function SK.BuildOrb()
     f:SetMovable(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
+    -- Only the disc takes the mouse; what lies under it (the soulstone lines, the place for Delete) is click-through.
+    if f.SetHitRectInsets then f:SetHitRectInsets(0, 0, 0, HEIGHT - SIZE) end
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self)
         self.dragged = true
         -- Moving is not done in combat (the rows and the gem sit on the orb). A locked orb moves only with shift.
-        if InCombatLockdown() then
+        if SK.InCombat() then
             SK.Print("the orb can't be moved in combat")
             return
         end
         if SK.db.lock and not IsShiftKeyDown() then return end
+        self.dragging = true
         self:StartMoving()
     end)
-    f:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        SK.SavePosition(self)
-        local pos = SK.db.pos
-        self:ClearAllPoints()
-        self:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
-    end)
+    f:SetScript("OnDragStop", function() SK.FinishMove() end)
     f:SetScript("OnEnter", function(self)
-        SK.UpdateFade()
+        SK.UpdateFade(true)
         -- on the side away from the group buttons, so it never hides them
         local rowsLeft = SK.db.rows and SK.db.rows.open == "left"
         GameTooltip:SetOwner(self, rowsLeft and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
@@ -154,10 +174,7 @@ function SK.BuildOrb()
         GameTooltip:AddLine(SK.db.lock and "Shift-drag: move" or "Drag: move", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
-    f:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-        recheckFade()
-    end)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Clicks on the orb's own (plain) frame; no secure button is touched. Right-click opens the settings. Left-click
     -- opens every spell group, or closes them all when any is open (Rows.ToggleAll; in combat the change waits until it
     -- ends). A left press that turned into a drag is not a click.
@@ -251,6 +268,7 @@ function SK.BuildOrb()
     })
     f.delete:SetPoint("TOP", f, "TOP", 0, -(SIZE + UNDER + STONE_H + 6))
     f.delete:SetScript("OnClick", function() SK.DeleteClicked() end)
+    f.delete:SetScript("OnEnter", function() SK.UpdateFade(true) end)
     f.delete:Hide()
 
     f:SetShown(SK.db.shown)
@@ -391,6 +409,7 @@ function SK.Refresh()
     local delete = SK.db.delete
 
     SK.lastScan = scan
+    if SK.Queue and SK.Queue.UpdateFooter then SK.Queue.UpdateFooter() end
     orb.total:SetText(tostring(scan.total))
     -- The ring: how full the soul bags are, one section per slot. With no soul bag it fills toward the goal from the
     -- settings, one section per shard of it, and the caption says "of 10"; with no goal it stays empty.
@@ -436,7 +455,7 @@ function SK.Refresh()
     else
         orb.delete:Hide()
     end
-    orb.delete:SetEnabled(extra > 0 and not InCombatLockdown() and not waiting)
+    orb.delete:SetEnabled(extra > 0 and not SK.InCombat() and not waiting)
     if SK.UpdateGem then SK.UpdateGem() end
     SK.UpdateFade()
     return scan, extra
@@ -445,11 +464,11 @@ end
 -- Deletes one extra loose shard per click. The bags confirm it on the next bag update (Shards.Confirm); until then the
 -- button says "Deleting..." and does nothing. With "ask before deleting" on, the first click only asks.
 function SK.DeleteClicked()
-    if InCombatLockdown() then
+    if SK.InCombat() then
         SK.Print("can't delete shards in combat")
         return
     end
-    local scan = Shards.Scan()
+    local scan = Shards.Scan(C_Container) -- read again now, not the counts on screen
     if Shards.Excess(scan, SK.db.limit) <= 0 then return SK.Refresh() end
     if SK.db.delete.confirm then
         local armed = SK.deleteArmedAt and (time() - SK.deleteArmedAt) < CONFIRM_SECS
@@ -478,6 +497,8 @@ function SK.DeleteClicked()
             SK.Print("put down the item on your cursor first")
         elseif why == "pickup" then
             SK.Print("the game did not let the shard be picked up. Click Delete to try again.")
+        elseif why == "wrong" then
+            SK.Print("something other than a soul shard was picked up, so nothing was deleted")
         end
     end
     SK.Refresh()
@@ -485,9 +506,10 @@ end
 
 -- Health and mana for the inner gauge. Only the player's own; nothing to do while the gauge is off.
 local vitals = CreateFrame("Frame")
-for _, ev in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "PLAYER_REGEN_ENABLED" }) do
-    vitals:RegisterEvent(ev)
+for _, ev in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER" }) do
+    SK.RegisterPlayerEvent(vitals, ev)
 end
+vitals:RegisterEvent("PLAYER_REGEN_ENABLED")
 vitals:SetScript("OnEvent", function(_, event, unit)
     if not (SK.orb and SK.db and SK.db.ring.inner ~= "none") then return end
     if event ~= "PLAYER_REGEN_ENABLED" and unit ~= "player" then return end

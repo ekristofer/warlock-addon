@@ -5,6 +5,11 @@ local function lastPrint()
     return Mock.prints[#Mock.prints] or ""
 end
 
+local function known(list)
+    for id, name in pairs(list) do Mock.spells[id] = name end
+    Mock.Fire("SPELLS_CHANGED")
+end
+
 local function gemStatus()
     return SK.gem.status
 end
@@ -34,6 +39,7 @@ test("the gem counts the chosen stone in the bags, not the others", function()
     eq(SK.gem.look, "bag")
     eq(SK.orb.stoneTitle:GetText(), "Healthstone \194\183 ready", "no count: you carry one of each stone")
     eq(SK.orb.stoneSub:GetText(), "in your bags")
+    known({ [2362] = "Create Spellstone" })
     SK.SetGemStone("spellstone")
     eq(gemStatus().state, "none", "no spellstone in the bags")
     eq(SK.gem.look, "none")
@@ -174,6 +180,7 @@ end)
 
 test("a stone is counted from its item link, or by its name when the ID is not in our list", function()
     Mock.bags[1] = { family = 0, numSlots = 16, items = { { hyperlink = "|Hitem:5232::|h[Minor Soulstone]|h", stackCount = 1 } } }
+    Mock.onBags()
     eq(SK.Stones.Count("soulstone"), 1, "ID read from the link")
     Mock.itemNames[88888] = "Greater Soulstone"
     Mock.SetBag(2, 0, 16, { { 88888, 1 } })
@@ -189,4 +196,44 @@ test("the gem casts the best rank of the create spell this character knows", fun
     Mock.Fire("SPELLS_CHANGED")
     SK.SetGemStone("soulstone")
     eq(SK.gem:GetAttribute("spell2"), "Create Soulstone (Greater)")
+end)
+
+-- 1.0.1
+
+test("the hint does not tell a character to make a stone it can't make", function()
+    eq(SK.orb.stoneSub:GetText(), "you can't make one yet")
+    known({ [693] = "Create Soulstone" })
+    eq(SK.orb.stoneSub:GetText(), "right-click the gem to make one")
+end)
+
+test("the gem finds a create spell that is only in the spellbook, as soon as it is learnt", function()
+    local info = C_Spell.GetSpellInfo
+    C_Spell.GetSpellInfo = function(id) if type(id) == "number" then return info(id) end end -- no lookup by name
+    SK.SetGemStone("spellstone")
+    Mock.book = { { "Life Tap", 1454 } }
+    Mock.Fire("SPELLS_CHANGED")
+    eq(SK.gem:GetAttribute("spell2"), nil)
+    Mock.book = { { "Life Tap", 1454 }, { "Create Spellstone", 99001 } }
+    known({ [99001] = "Create Spellstone" })
+    eq(SK.gem:GetAttribute("spell2"), "Create Spellstone")
+end)
+
+test("the best stone in the bags is used, whatever the order in the bags", function()
+    SK.SetGemStone("healthstone")
+    Mock.SetBag(1, 0, 16, { { 5512, 1 }, { 9421, 1 }, { 5510, 1 } })
+    T.Bags()
+    eq(SK.gem:GetAttribute("item1"), "item:9421", "Major over Minor and Greater")
+    eq(SK.Rows.rows[3].buttons[1]:GetAttribute("item1"), "item:9421", "the Healthstone button too")
+    Mock.itemNames[77777] = "Master Healthstone"
+    Mock.SetBag(2, 0, 16, { { 77777, 1 } })
+    T.Bags()
+    eq(SK.gem:GetAttribute("item1"), "item:77777", "also one ranked by its name")
+end)
+
+test("an open settings window follows /sk limit and /sk gem", function()
+    SK.OpenSettings()
+    SK.Slash("limit 6")
+    eq(SK.window.c.limitValue:GetText(), "6")
+    SK.Slash("gem firestone")
+    eq(SK.window.c.gem[4].b.selected, true)
 end)

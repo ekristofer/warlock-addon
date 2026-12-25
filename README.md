@@ -26,7 +26,7 @@ Shardkeeper is one small, movable widget: a soul shard orb with your stones and 
   - Stones: Healthstone, Soulstone, Spellstone and Firestone (each shows your count; left-click uses one, or makes one when you have none; right-click makes one).
   - Utility: Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Track Demons, Banish, Enslave Demon and your mount.
   - Only spells you know are shown, at their best rank. Spells that lack a reagent or are on cooldown are dimmed.
-- **Summon queue**: when someone types a keyword such as `123` in party, raid or a whisper to you, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you.
+- **Summon queue**: when someone types a keyword such as `123` in party, raid or a whisper to you, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you or leave the group.
 - **Settings window**, a **minimap button** and `/sk`.
 
 ## Installation
@@ -41,6 +41,8 @@ Shardkeeper is one small, movable widget: a soul shard orb with your stones and 
 
 > WoW Forever uses the `_forever_` folder.
 
+Shardkeeper works on an **English** game client: it finds spells by their English names, so on another language the spell buttons stay hidden. It is made for warlocks and does nothing on other characters.
+
 ## Using it
 
 Hold **Shift** and drag the orb to move it (or turn off the lock in the settings). Left-click the orb to open or close all the spell groups at once. Open the settings with a right-click on the orb, the minimap button, the addons button by the minimap, or `/sk`.
@@ -48,7 +50,7 @@ Hold **Shift** and drag the orb to move it (or turn off the lock in the settings
 | Command | What it does |
 |---|---|
 | `/sk` | Open the settings |
-| `/sk limit <n>` | Most loose shards to keep |
+| `/sk limit <n>` | Most loose shards to keep, 0 to 999 |
 | `/sk show`, `/sk hide` | Show or hide the orb |
 | `/sk reset` | Move the orb back to the centre of the screen |
 | `/sk gem <stone>` | Which stone the gem tracks: `soulstone`, `healthstone`, `spellstone` or `firestone` |
@@ -57,7 +59,7 @@ Hold **Shift** and drag the orb to move it (or turn off the lock in the settings
 | `/sk shards` | Every bag and item the shard count sees |
 | `/sk help` | The list of commands |
 
-Things that move the widget or change its buttons wait until combat ends; counts keep updating in combat.
+Things that move the widget or change its buttons wait until combat ends; counts and timers keep updating in combat.
 
 ## Development
 

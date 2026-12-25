@@ -12,20 +12,21 @@ SK.Stones = Stones
 -- None are checked in WoW Forever yet (the soul shard's ID turned out different there), so a stone is also
 -- recognised by its name: the item's name is the stone's title or ends with it ("Major Healthstone"). A wrong
 -- create spell ID only hides that rank; the game's name for it is checked, with or without "(Major)" at the end.
+-- The items are written by rank, lowest first: Minor, Lesser, (no word), Greater, Major, Master.
 local CREATE = SK.Spells.CREATE
 Stones.LIST = {
     { key = "healthstone", title = "Healthstone",
-      items = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013,
-                22103, 22104, 22105 },
+      items = { { 5512, 19004, 19005 }, { 5511, 19006, 19007 }, { 5509, 19008, 19009 }, { 5510, 19010, 19011 },
+                { 9421, 19012, 19013 }, { 22103, 22104, 22105 } },
       create = CREATE.healthstone },
     { key = "soulstone", title = "Soulstone",
-      items = { 5232, 16892, 16893, 16895, 16896, 22116 },
+      items = { { 5232 }, { 16892 }, { 16893 }, { 16895 }, { 16896 }, { 22116 } },
       create = CREATE.soulstone },
     { key = "spellstone", title = "Spellstone",
-      items = { 5522, 13602, 13603, 22646 },
+      items = { {}, {}, { 5522 }, { 13602 }, { 13603 }, { 22646 } },
       create = CREATE.spellstone },
     { key = "firestone", title = "Firestone",
-      items = { 1254, 13699, 13700, 13701, 22128 },
+      items = { {}, { 1254 }, { 13699 }, { 13700 }, { 13701 }, { 22128 } },
       create = CREATE.firestone },
 }
 Stones.DEFAULT = "soulstone"
@@ -33,8 +34,10 @@ Stones.DEFAULT = "soulstone"
 local byKey = {}
 for _, s in ipairs(Stones.LIST) do
     byKey[s.key] = s
-    s.itemSet = {}
-    for _, id in ipairs(s.items) do s.itemSet[id] = true end
+    s.itemRank = {} -- item ID -> rank; an improved stone (from a talent) counts a little over the plain one
+    for rank, ids in ipairs(s.items) do
+        for i, id in ipairs(ids) do s.itemRank[id] = rank + (i - 1) / 10 end
+    end
 end
 
 -- The stone with this key ("healthstone", ...), or nil.
@@ -52,26 +55,52 @@ end
 -- Whether an item is this stone: one of its listed IDs, or an item whose name is the stone's title or ends with it.
 function Stones.Is(stone, itemID)
     if not stone or not itemID then return false end
-    if stone.itemSet[itemID] then return true end
+    if stone.itemRank[itemID] then return true end
     local name = SK.Compat.ItemName(itemID)
     if not name then return false end
     return name == stone.title or name:sub(-(#stone.title + 1)) == " " .. stone.title
 end
 
--- How many of this stone are in the bags, and the item ID of one of them (for the Healthstone button to use).
-function Stones.Find(key, api)
-    local stone = byKey[key]
-    if not stone then return 0, nil end
-    local count, found = 0, nil
+-- Counts all the stones in one go: stone key -> { count, id }, id being the item of the highest rank found.
+local function tally(api)
+    local result, unnamed = {}, false
+    for _, s in ipairs(Stones.LIST) do result[s.key] = { count = 0 } end
     SK.Shards.Walk(function(_, _, info, id)
-        if Stones.Is(stone, id) then
-            local n = info.stackCount
-            if SK.Compat.Secret(n) or not n then n = 1 end
-            count = count + n
-            found = found or id
+        if not id then return end
+        for _, stone in ipairs(Stones.LIST) do
+            if Stones.Is(stone, id) then
+                local n = info.stackCount
+                if SK.Compat.Secret(n) or not n then n = 1 end
+                local t = result[stone.key]
+                t.count = t.count + n
+                local rank = stone.itemRank[id] or SK.Compat.Rank(SK.Compat.ItemName(id))
+                if not t.id or rank > t.rank then t.id, t.rank = id, rank end
+                return
+            end
         end
+        if not SK.Compat.ItemName(id) then unnamed = true end
     end, api)
-    return count, found
+    return result, unnamed
+end
+
+-- How many of this stone are in the bags, and the item ID of the best one (for the buttons and the gem to use). The
+-- count is kept with the bags as last read, so asking again costs nothing until they change; not while an item's name
+-- is still loading, since it may turn out to be a stone.
+function Stones.Find(key, api)
+    if not byKey[key] then return 0, nil end
+    local t
+    if api then
+        t = tally(api)
+    else
+        local bags = SK.Shards.Snapshot()
+        t = bags.stones
+        if not t then
+            local unnamed
+            t, unnamed = tally()
+            if not unnamed then bags.stones = t end
+        end
+    end
+    return t[key].count, t[key].id
 end
 
 -- Counts how many of this stone are in the backpack and bags.

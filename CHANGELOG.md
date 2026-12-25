@@ -1,10 +1,52 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
+
+Fixes from a full review of 1.0.0. Restart the game after copying: a file was removed.
+
+Orb
+- Dragging the orb in combat no longer gives a "blocked action" error. When a fight starts while you drag it, the orb is put down where it is.
+- A drag that moves nothing (a locked orb without shift, or a drag in combat) no longer saves a place, so `/sk reset` in combat is not undone by it.
+- The empty space under the orb no longer takes your clicks.
+- Left-clicking the orb no longer needs a second click when a group is switched off or has no spells yet.
+
+Delete
+- Two more safety checks. A bag whose type the game hides counts as a soul bag, so its shards are left alone. And a delete only goes through when the item picked up is a soul shard; anything else is put back.
+
+Soulstone
+- The minutes count down by themselves, and "your soulstone has run out" is said when it happens, whichever stone the gem tracks. One that ran out while you were logged out is forgotten quietly.
+- The orb names the right person: whoever you had targeted when you clicked, or yourself when that was an enemy or nobody. Before, it named whatever you had targeted when the cast ended.
+- The line under the orb no longer tells you to make a stone your character can't make yet.
+- The gem finds a newly learnt create spell at once.
+
+Fade
+- The orb is solid from the first moment of a fight.
+- The group buttons, spell buttons, gem and Delete button wake the orb too, and it fades again when you leave them.
+
+Spell rows
+- At 80% and 125% an open row sits level with its group button, and at 125% open rows no longer overlap: neighbours are pushed apart by a few pixels.
+- Right-click does nothing on buttons that have no right-click action. Before, it cast the left-click spell.
+- The Healthstone button and the gem use the best stone in your bags, not the first one found.
+- A spell found only by its name in the spellbook is cast at its highest rank.
+
+Summon queue
+- Summon clears your target first and matches the exact name, so the ritual can't start for whoever you had targeted before.
+- People who leave the group leave the queue. Someone who whispers first and joins later gets their class colour.
+- Two people with the same name on different realms are two rows.
+- The shard count at the bottom follows your bags at once, and the pop-up stays on the screen.
+
+Settings
+- `/sk limit` takes 0 to 999, as the window does, and an open settings window follows `/sk limit` and `/sk gem`.
+- Summon keywords count letters, so words with letters such as å, ö or Cyrillic ones can be as long as others, and their capitals match.
+- A damaged saved setting gets its default back instead of causing errors.
+- Characters of other classes no longer get the orb, the minimap button or chat lines.
+- The README says that Shardkeeper needs an English game client.
 
 Development
-- Cleanup with no change in game: removed an unused texture (`ThinHalf`, 350 KB), unused colours, fields and test helpers, corrected outdated comments and docs, and gave the first 1.0 test version its right heading (1.0.0-beta1).
-- Two layout tests checked nothing or measured from the wrong point; they now test what they say. 249 tests in total.
+- The bags are read once per bag update (it was 12 times in the same test), and no longer for every spell, buff and cooldown event. Health, mana and buff events are only asked for the player.
+- 45 new tests, 294 in total. The test client starts combat in the game's order and only counts a drag that really moved.
+- Cleanup: removed an unused texture (`ThinHalf`, 350 KB), unused colours, fields and test helpers, corrected outdated comments and docs, and gave the first 1.0 test version its right heading (1.0.0-beta1). Two layout tests checked nothing or measured from the wrong point; they now test what they say.
+- Not checked in game yet: the new Summon macro, right-click on buttons without an action, and the row spacing at 125%.
 
 ## 1.0.0
 

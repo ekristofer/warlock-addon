@@ -1,5 +1,22 @@
 # Shardkeeper
 
+## 1.0.1
+
+**Fixed**
+- Error when dragging the orb in combat.
+- The soulstone timer counts down by itself, names the right person and tells you when it runs out.
+- Summon can no longer start the ritual for your previous target.
+- Open spell rows no longer overlap at 125% size.
+- Fade works with the group buttons, spell buttons and gem, and ends the moment a fight starts.
+- Right-click no longer casts on buttons without a right-click action.
+- The Healthstone button uses your best stone.
+- People who leave the group leave the summon queue.
+- Extra safety checks before a shard is deleted.
+- Much less work when your bags change.
+- Other classes no longer see the addon.
+
+Restart the game after updating.
+
 ## 1.0.0
 
 First full release.
