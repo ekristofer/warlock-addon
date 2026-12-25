@@ -1,6 +1,6 @@
 -- The settings (0.5): saved defaults filled in per key, the summon keywords and switches, the settings window
 -- and its controls, combat deferral of the row layout, lock and fade of the orb, the delete confirm and warning,
--- the soulstone and summon chat lines, the minimap button and the gem's right-click.
+-- the soulstone and summon chat lines, the minimap button and the orb's right-click.
 
 local S = SK.Settings
 

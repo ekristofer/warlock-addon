@@ -367,7 +367,6 @@ function SK.UpdateGauge()
     if not orb then return end
     local mode = SK.db.ring.inner
     local right, left = orb.gauge[1], orb.gauge[2]
-    orb.gaugeMode = mode
     if mode == "none" or not orb.canClip then
         orb.gaugeBack:Hide()
         right:Hide()

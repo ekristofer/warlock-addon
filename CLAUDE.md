@@ -11,7 +11,7 @@ Shardkeeper is a warlock addon for **WoW Forever** (soul shard orb, loose-shard 
 
 - No build step: the addon is plain Lua plus a TOC. To try it in game, delete the old `Shardkeeper` folder, copy the new one to `World of Warcraft/_forever_/Interface/AddOns/` and **restart the game** (or log out to the character screen). `/reload` is only enough when files were changed in place; it does not read new or removed files (see the client notes below).
 - Tests: `pip install lupa`, then `python3 tests/run_tests.py` (add a word to run only matching files, `-v` to list passing tests). Exit code 1 means a failure. Run them before every PR.
-- The tests run on Lua 5.4; the game runs Lua 5.1. Avoid 5.2+ features (`goto`, integer division `//`, `utf8`, bit operators).
+- The tests run on the newest Lua that lupa brings (5.4 or later); the game runs Lua 5.1. Avoid 5.2+ features (`goto`, integer division `//`, `utf8`, bit operators).
 
 ## Code layout
 
@@ -21,7 +21,7 @@ Shardkeeper/            the addon; the only folder that ships
   Core/                 settings, events, slash command (/sk), shard logic
   UI/                   frames and widgets (the orb)
   Features/             larger features (the summon queue)
-  Media/                BLP textures (Icon, Circle, Ring, RingHalf, Thin, ThinHalf, Tick, Core, Glow, symbols) and Fonts/ (OFL)
+  Media/                BLP textures (Icon, Circle, Ring, RingHalf, Thin, Tick, Core, Glow, symbols) and Fonts/ (OFL)
 tools/                  never shipped; make_art.py redraws Media/*.blp (python3 -I tools/make_art.py, needs Pillow)
 tests/                  never shipped
   wow_mock.lua          stand-in for the WoW client

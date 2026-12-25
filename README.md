@@ -22,11 +22,11 @@ Shardkeeper is one small, movable widget: a soul shard orb with your stones and 
 - **Stone gem** on the orb's edge: green with the minutes left while your soulstone is on someone (and on whom), purple when one is in your bags ("ready"), grey when you need to make one ("not made"). Left-click uses one (a Soulstone goes on your friendly target, or on you), right-click makes one; `/sk gem` picks which stone it tracks (Soulstone, Healthstone, Spellstone or Firestone).
 - **Buffs, Demons, Stones, Utility**: four small round buttons just outside the orb. Click one to open its spells in a row beside it:
   - Buffs: your best armour (Fel Armor, Demon Armor or Demon Skin; pulses amber when it is missing), Unending Breath, Detect Invisibility, Shadow Ward, Soul Link.
-  - Demons: every demon you know, the one you have out glows gold. Right-click summons with Fel Domination.
+  - Demons: every demon you know, the one you have out glows gold. Right-click casts Fel Domination, which makes your next summon fast.
   - Stones: Healthstone, Soulstone, Spellstone and Firestone (each shows your count; left-click uses one, or makes one when you have none; right-click makes one).
   - Utility: Ritual of Summoning, Ritual of Souls, Eye of Kilrogg, Track Demons, Banish, Enslave Demon and your mount.
   - Only spells you know are shown, at their best rank. Spells that lack a reagent or are on cooldown are dimmed.
-- **Summon queue**: when someone in your group types a keyword such as `123`, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you.
+- **Summon queue**: when someone types a keyword such as `123` in party, raid or a whisper to you, they pop up in a list with their zone and how long they have waited. **Summon** targets them and casts Ritual of Summoning; they drop off when they arrive next to you.
 - **Settings window**, a **minimap button** and `/sk`.
 
 ## Installation
@@ -57,7 +57,7 @@ Hold **Shift** and drag the orb to move it (or turn off the lock in the settings
 | `/sk shards` | Every bag and item the shard count sees |
 | `/sk help` | The list of commands |
 
-Things that move the widget or change its buttons wait until combat ends; counts and timers keep updating in combat.
+Things that move the widget or change its buttons wait until combat ends; counts keep updating in combat.
 
 ## Development
 

@@ -62,7 +62,7 @@ end
 -- How long after a click a Soulstone leaving the bags still counts as that click (the cast takes about 3 seconds).
 Soulstone.CLICK_SECS = 10
 
--- A left-click on one of our "use a Soulstone" buttons (the gem, the Utility button). Remembers the target and the
+-- A left-click on one of our "use a Soulstone" buttons (the gem, the Soulstone button in Stones). Remembers the target and the
 -- bag count; when the stone leaves the bags soon after, it was used (Soulstone.BagsChanged). In combat this is the
 -- only way to know: the game hides which spell was cast.
 function Soulstone.Clicked()

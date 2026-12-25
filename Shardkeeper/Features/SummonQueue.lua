@@ -133,7 +133,6 @@ local function setSecure(row, macro)
     s:SetAttribute("macrotext", macro)
     s:SetAttribute("type1", macro and "macro" or nil)
     s:SetAttribute("macrotext1", macro)
-    row.macro = macro
 end
 
 -- Adds a person who typed a keyword. Returns true when they joined. Our own messages do not count.

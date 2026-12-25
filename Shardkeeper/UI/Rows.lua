@@ -79,8 +79,8 @@ end
 -- Both forms are set: the plain ones (type, spell, item) and the numbered ones for a left click (1) and a
 -- right click (2). On WoW Forever the standard SecureActionButtonTemplate buttons did not cast when clicked
 -- (0.2.0 and 0.2.1, Kristofer's test). A working addon there builds its cast buttons from
--- SecureUnitButtonTemplate with numbered attributes, and that is what is used here. Unverified until
--- 0.2.2 is tried in game. helpbutton1 tells the unit button which attribute a left click uses on a friendly
+-- SecureUnitButtonTemplate with numbered attributes, and that is what is used here (confirmed in game with
+-- 0.2.2). helpbutton1 tells the unit button which attribute a left click uses on a friendly
 -- target. Attributes that do not apply are cleared so nothing stale is left when a button changes use.
 local function setAttrs(b, plan)
     b:SetAttribute("type", plan.type)
@@ -98,7 +98,6 @@ local function setAttrs(b, plan)
 end
 
 Rows.TEMPLATE = "SecureUnitButtonTemplate"
-Rows.SetAttrs = setAttrs
 
 -- The secure cast button every spell button is made with, the gem's included: same template, same clicks.
 -- PostClick only notes a Soulstone use (b.soulstoneUse, set with the plan): the click itself stays the game's.

@@ -119,7 +119,7 @@ local function stepper(parent, x, y, get, set, lo, hi)
     return minus, plus, value
 end
 
--- The panel: a dark fill, a gold border, and a header bar with the title, the version and a close button. Dragging
+-- The panel: a dark fill, a gold border, and a header bar with the title and a close button. Dragging
 -- the header moves the window.
 local function frame()
     local Style, C = SK.Style, SK.Style.C

@@ -7,12 +7,6 @@ local function known(list)
     Mock.Fire("SPELLS_CHANGED")
 end
 
-local function errorsIn(fn)
-    local before = #Mock.prints
-    local ok, err = pcall(fn)
-    return ok, err
-end
-
 test("the mock's secrets raise the game's error when compared", function()
     local s = Mock.Secret()
     check(issecretvalue(s), "a secret")

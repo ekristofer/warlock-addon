@@ -1,4 +1,4 @@
--- The spells on the three rows, listed by spell ID. Each variant is an ID with the name the game gives it.
+-- The spells on the four rows, listed by spell ID. Each variant is an ID with the name the game gives it.
 -- A button is shown only when the spell is known AND the game's name for that ID matches, so a wrong ID
 -- hides its button instead of casting some other spell.
 --

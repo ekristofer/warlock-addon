@@ -19,7 +19,6 @@ Style.ART = {
     core = MEDIA .. "Core",         -- the orb's purple core with the board's gradient, in its own colours
     glow = MEDIA .. "Glow",         -- a soft halo (armour missing, demon out)
     thin = MEDIA .. "Thin",         -- the inner gauge's thinner band (health, mana)
-    thinHalf = MEDIA .. "ThinHalf", -- its right half, turned like the ring's
     tick = MEDIA .. "Tick",         -- a short rounded bar: the gaps between the ring's sections
     shield = MEDIA .. "Shield", horns = MEDIA .. "Horns", gem = MEDIA .. "Gem", star = MEDIA .. "Star", -- the board's symbols, and a star for Utility
 }
@@ -61,14 +60,11 @@ Style.C = {
     goldText = hex("fff4d6"),
     ringOn   = hex("b07cff"), -- orb ring, filled part
     ringOff  = hex("3a2a4d"), -- orb ring, empty part
-    orbDark  = hex("140b20"),
     orbMid   = hex("2a1840"),
-    orbLight = hex("5b3c8f"),
     orbText  = hex("f3eaff"),
     orbSub   = hex("c8b5e6"),
     muted    = hex("a89c8a"),
     dim      = hex("9c907f"), -- quiet second lines ("on yourself")
-    text     = hex("e9e2d6"),
     redBg    = hex("6b1f1a"), -- Delete
     redEdge  = hex("ff8a7a"),
     redText  = hex("ffe1dc"),
@@ -81,12 +77,10 @@ Style.C = {
     panelHead = hex("2c2016"),
     divider  = hex("2a2017"),
     health   = hex("6fd47f"), -- the inner gauge
-    healthOff = hex("24402a"),
     mana     = hex("5aa6ff"),
-    manaOff  = hex("1f2a4a"),
     gaugeOff = hex("2a2236"), -- the inner gauge's empty band
 }
--- Category button fills (Main board: Buffs, Demons, Utility).
+-- Category button fills (Main board, and green for Stones).
 Style.CATEGORY = { buffs = hex("4a2f6b"), demons = hex("6b2f2f"), stones = hex("2f5a3a"), utility = hex("1f5a63") }
 
 -- Sets a shipped texture with smooth (trilinear) filtering, so it stays clean when the game scales it.
@@ -147,7 +141,6 @@ function Style.RoundHighlight(b, size, alpha)
     if hl.SetBlendMode then hl:SetBlendMode("ADD") end
     hl:SetVertexColor(1, 1, 1, alpha or 0.18)
     b:SetHighlightTexture(hl)
-    b.roundHighlight = hl
     return hl
 end
 

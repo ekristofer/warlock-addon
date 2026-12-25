@@ -59,9 +59,9 @@ First full release.
 **Fixed**
 - Right-clicking the stone gem made a stone instead of doing something else.
 
-## 1.0.0
+## 1.0.0-beta1
 
-First release on CurseForge.
+First test version of 1.0.
 
 **New**
 - A soul shard orb: your total shards in the middle, a ring that fills with your soul bag, and the soul bag and loose counts when you hover it.

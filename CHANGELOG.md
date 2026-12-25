@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Development
+- Cleanup with no change in game: removed an unused texture (`ThinHalf`, 350 KB), unused colours, fields and test helpers, corrected outdated comments and docs, and gave the first 1.0 test version its right heading (1.0.0-beta1).
+- Two layout tests checked nothing or measured from the wrong point; they now test what they say. 249 tests in total.
+
 ## 1.0.0
 
 The first full release. Everything from the betas (1.0.0-beta1 to beta15, below) is in, and it has been tried in game on WoW Forever.
@@ -167,7 +173,7 @@ Development
 - 4 new tests, and the gem's click tests rewritten; 207 tests in total. The test client can now click and drag a plain frame with the mouse (`Mock.MouseClick`, `Mock.MouseDrag`).
 - Guess, not yet checked in WoW Forever: that `/use [@target,help,nodead][@player] item:<id>` puts a Soulstone on the target from a secure macro.
 
-## 1.0.0
+## 1.0.0-beta1
 
 The 1.0 polish pass: everything in the outline (`docs/OUTLINE.md`) and on the design boards (`design/project/`) is in. The look stays as chosen: group buttons just outside the orb, closed at first, and only the soulstone line and the red Delete under the orb.
 

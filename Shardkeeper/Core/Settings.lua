@@ -8,8 +8,6 @@ SK.Settings = S
 
 S.KEYWORD_MAX = 8     -- most keywords the summon queue listens for
 S.KEYWORD_LEN = 20    -- longest keyword, in characters
-S.SIZES = { 80, 100, 125 }
-S.OPENS = { "right", "left" }
 
 -- The keywords the summon queue listens for, in the order they were added.
 function S.Keywords()

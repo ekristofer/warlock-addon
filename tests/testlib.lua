@@ -83,7 +83,3 @@ function T.StandardBags()
     Mock.SetBag(1, SK.Shards.SOUL_BAG_FLAG, 6, { { 6265, 5 } })  -- soul bag
 end
 
--- Loose shards are over the limit by `n` with the standard set-up.
-function T.Limit(n)
-    SK.SetLimit(n)
-end

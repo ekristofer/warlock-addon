@@ -9,7 +9,7 @@ _G.Shardkeeper = SK
 -- The addon's icon (the minimap button, the addon list and the addon compartment).
 SK.ICON = "Interface\\AddOns\\Shardkeeper\\Media\\Icon"
 
--- The settings version. Bump it when a saved setting changes meaning, and add a step to SK.Migrate.
+-- The settings version. Bump it when a saved setting changes meaning, and add a step to migrate() below.
 SK.SETTINGS_VERSION = 1
 
 -- Every saved setting and its default. Nested tables are filled in one key at a time, so a saved file from an
@@ -222,7 +222,6 @@ local function bagUpdate()
 end
 
 local events = CreateFrame("Frame")
-SK.frame = events
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("BAG_UPDATE")

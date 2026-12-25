@@ -2,12 +2,12 @@
 -- Frames and textures keep their state in plain fields (text, colour, shown, enabled, points, scripts).
 -- Bags are plain tables set by the tests; the cursor is one stack, as in the game.
 
--- The game runs Lua 5.1 (global unpack); the tests run Lua 5.4 (table.unpack).
+-- The game runs Lua 5.1 (global unpack); the tests run a newer one (table.unpack).
 unpack = unpack or table.unpack
 
 Mock = {
     frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0, timers = {}, now = 0,
-    protectedWrites = 0, spells = {}, auras = {}, pet = nil, items = {},
+    protectedWrites = 0, spells = {}, auras = {}, pet = nil,
     group = nil, raid = false, near = {},
     sent = {},          -- chat lines sent with SendChatMessage: { text, channel }
     shift = false,      -- IsShiftKeyDown()
@@ -188,8 +188,6 @@ function Obj:Enable() self.enabled = true end
 function Obj:Disable() self.enabled = false end
 function Obj:IsEnabled() return self.enabled end
 -- Look-only calls the addon's drawing helpers make (UI/Style.lua). The mock keeps what a test might check.
-function Obj:SetAlpha(a) self.alpha = a end
-function Obj:GetAlpha() return self.alpha or 1 end
 function Obj:SetTexCoord(...) self.texcoord = { ... } end
 function Obj:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
 function Obj:SetJustifyH() end
@@ -364,7 +362,6 @@ function Mock.Reset()
     Mock.health = { 4000, 4000 } -- the player's health and mana, { current, most }: the current value is always secret
     Mock.mana = { 3000, 5000 }
     Mock.spellPower = { [2] = 100, [3] = 150, [4] = 100, [5] = 100, [6] = 300, [7] = 100 } -- per school
-    Mock.items = {}    -- item ID -> count in the bags, for items the rows use
     Mock.group, Mock.raid, Mock.near = nil, false, {}  -- the summon queue: party or raid, and who is in range
     Mock.playerName = "Ada Lovelace"
     Mock.sent = {}
@@ -378,7 +375,7 @@ function Mock.Reset()
 end
 
 ---------------------------------------------------------------------------
--- Spells, auras, pet and item counts (the rows read these)
+-- Spells, auras and the pet (the rows read these)
 ---------------------------------------------------------------------------
 function UnitExists(unit)
     if unit == "target" then return Mock.targetName ~= nil end
@@ -399,7 +396,7 @@ function UnitCreatureFamily(unit) if unit == "pet" then return Mock.Maybe(Mock.p
 -- the namespaced one (C_Spell and friends) and lacks GetSpellInfo; an older client has the global one.
 -- Every test starts with the modern shape (Mock.Reset); a test can switch.
 local function clearApi()
-    IsSpellKnown, IsPlayerSpell, GetSpellInfo, GetSpellTexture, UnitBuff, GetItemCount = nil, nil, nil, nil, nil, nil
+    IsSpellKnown, IsPlayerSpell, GetSpellInfo, GetSpellTexture, UnitBuff = nil, nil, nil, nil, nil
     C_Spell, C_SpellBook, C_UnitAuras, C_Item = nil, nil, nil, nil
 end
 
@@ -445,7 +442,6 @@ function Mock.UseModernApi()
         end,
     }
     C_Item = {
-        GetItemCount = function(id) return Mock.items[id] or 0 end,
         GetItemNameByID = function(id) return Mock.itemNames[id] end,
     }
 end
@@ -456,7 +452,6 @@ function Mock.UseOldApi()
     GetSpellInfo = function(id) return Mock.spells[id] end
     GetSpellTexture = function(id) return "spell-" .. tostring(id) end
     UnitBuff = function(unit, i) if unit == "player" then return Mock.auras[i] end end
-    GetItemCount = function(id) return Mock.items[id] or 0 end
 end
 
 -- A client with none of the spell, buff or item functions.
