@@ -210,3 +210,94 @@ test("dragging the orb in combat does not start a move", function()
     eq(SK.orb.moving, nil, "no move")
     eq(Mock.protectedWrites, 0)
 end)
+
+-- Moving the orb around combat (1.0.1)
+
+test("a drag across the orb in combat touches nothing protected and saves no place", function()
+    Mock.inCombat = true
+    Mock.MouseDrag(SK.orb, "CENTER", UIParent, "CENTER", 40, 0)
+    eq(Mock.protectedWrites, 0)
+    eq(SK.db.pos, nil)
+end)
+
+test("combat puts down an orb that is being moved, and letting go later does nothing", function()
+    Mock.shift = true
+    SK.orb.scripts.OnMouseDown(SK.orb, "LeftButton")
+    SK.orb.scripts.OnDragStart(SK.orb)
+    check(SK.orb.moving, "moving")
+    SK.orb.points = { { "CENTER", UIParent, "CENTER", 25, 10 } } -- where the mouse has it now
+    T.StartCombat()
+    check(not SK.orb.moving, "put down before the game locks it")
+    eq(SK.db.pos.x, 25, "and kept where it was")
+    Mock.Drop(SK.orb, "CENTER", UIParent, "CENTER", 90, 0)
+    eq(SK.db.pos.x, 25, "letting go in combat changes nothing")
+    eq(Mock.protectedWrites, 0)
+end)
+
+test("a locked orb dragged without shift saves no place", function()
+    Mock.MouseDrag(SK.orb, "CENTER", UIParent, "CENTER", 40, 0)
+    eq(SK.db.pos, nil)
+end)
+
+test("/sk reset in combat is not undone by a drag in the same fight", function()
+    Mock.Drag(SK.orb, "TOPLEFT", UIParent, "TOPLEFT", 50, -50)
+    T.StartCombat()
+    SK.Slash("reset")
+    Mock.Drag(SK.orb, "TOPLEFT", UIParent, "TOPLEFT", 50, -50)
+    T.EndCombat()
+    eq(SK.orb:GetPoint(1), "CENTER")
+    eq(SK.db.pos, nil, "no old place left for the next login")
+end)
+
+test("Delete is off from the first moment of combat, and on again after it", function()
+    T.StandardBags()
+    SK.SetLimit(4)
+    T.StartCombat()
+    check(not SK.orb.delete:IsEnabled(), "off, though the game locks a moment later")
+    T.EndCombat()
+    check(SK.orb.delete:IsEnabled(), "on again")
+end)
+
+test("only the disc takes the mouse, not the space under it", function()
+    eq(SK.orb.hit[4], SK.orb:GetHeight() - 120, "clicks pass through below the disc")
+end)
+
+test("/sk limit takes whole numbers up to 999, as the window does", function()
+    for _, bad in ipairs({ "1e999", "1000", "nan", "0x10", "" }) do
+        SlashCmdList.SHARDKEEPER("limit " .. bad)
+        eq(SK.db.limit, 10, bad .. " refused")
+    end
+    SlashCmdList.SHARDKEEPER("limit 999")
+    eq(SK.db.limit, 999)
+end)
+
+test("a click on Delete that picks up something else deletes nothing and says so", function()
+    T.StandardBags()
+    SK.SetLimit(4)
+    local split = C_Container.SplitContainerItem
+    C_Container.SplitContainerItem = function() Mock.cursor = { itemID = 19019, count = 1 } end
+    Mock.Click(SK.orb.delete)
+    C_Container.SplitContainerItem = split
+    eq(Mock.deleted, 0)
+    eq(Mock.cursor, nil, "put back")
+    check(Mock.prints[#Mock.prints]:find("nothing was deleted", 1, true), "says so")
+end)
+
+-- Other classes (1.0.1)
+
+test("a character that is no warlock gets nothing at login, and /sk says why", function()
+    SK.orb, SK.gem, SK.minimap, SK.window = nil, nil, nil, nil
+    Mock.playerClass = "MAGE"
+    Mock.prints = {}
+    Mock.Fire("PLAYER_LOGIN")
+    eq(SK.orb, nil, "no orb")
+    eq(SK.minimap, nil, "no minimap button")
+    eq(#Mock.prints, 0, "and no line about soul shards")
+    T.Bags()
+    T.StartCombat()
+    T.EndCombat()
+    SK.Slash("")
+    check(Mock.prints[1]:find("warlock addon", 1, true), "says why")
+    eq(SK.window, nil, "no settings window")
+    SK.notWarlock = nil
+end)

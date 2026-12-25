@@ -11,7 +11,7 @@ Shardkeeper is a warlock addon for **WoW Forever** (soul shard orb, loose-shard 
 
 - No build step: the addon is plain Lua plus a TOC. To try it in game, delete the old `Shardkeeper` folder, copy the new one to `World of Warcraft/_forever_/Interface/AddOns/` and **restart the game** (or log out to the character screen). `/reload` is only enough when files were changed in place; it does not read new or removed files (see the client notes below).
 - Tests: `pip install lupa`, then `python3 tests/run_tests.py` (add a word to run only matching files, `-v` to list passing tests). Exit code 1 means a failure. Run them before every PR.
-- The tests run on Lua 5.4; the game runs Lua 5.1. Avoid 5.2+ features (`goto`, integer division `//`, `utf8`, bit operators).
+- The tests run on the newest Lua that lupa brings (5.4 or later); the game runs Lua 5.1. Avoid 5.2+ features (`goto`, integer division `//`, `utf8`, bit operators).
 
 ## Code layout
 
@@ -21,7 +21,7 @@ Shardkeeper/            the addon; the only folder that ships
   Core/                 settings, events, slash command (/sk), shard logic
   UI/                   frames and widgets (the orb)
   Features/             larger features (the summon queue)
-  Media/                BLP textures (Icon, Circle, Ring, RingHalf, Thin, ThinHalf, Tick, Core, Glow, symbols) and Fonts/ (OFL)
+  Media/                BLP textures (Icon, Circle, Ring, RingHalf, Thin, Tick, Core, Glow, symbols) and Fonts/ (OFL)
 tools/                  never shipped; make_art.py redraws Media/*.blp (python3 -I tools/make_art.py, needs Pillow)
 tests/                  never shipped
   wow_mock.lua          stand-in for the WoW client
@@ -55,11 +55,13 @@ What we learned in game. Check these before writing code that touches the client
 - **Combat blocks more than we know** (Kristofer, 2026-12-20: "the game blocks many things during combat"). Rules: in combat redraw only (text, colours, counts); don't re-check spell plans, the spellbook or the bags for button changes, set `pending` and catch up on `PLAYER_REGEN_ENABLED`. Check every game answer with `Compat.Secret` before testing it, even a truth test. A cast's spell ID is hidden, so a Soulstone used from our buttons is tracked when it leaves the bags (`Soulstone.Clicked`, `Soulstone.BagsChanged`). Chat may be refused: `SK.Chat` sends under `pcall` and prints instead. Every event handler and repeating timer runs through `SK.Safe(where, fn, ...)`, which prints one line per place and session; tests set `SK.strict` so errors still fail them.
 - **Current health and mana are secret even out of combat** (reported by other Forever addons, matching the beta8 ring never showing; maximums can be read). Hand `UnitHealth`/`UnitPower` straight to a `StatusBar` (`SetMinMaxValues`, `SetValue`) or a text function; never calculate with them. A status bar is the way to draw a gauge from them (`UI/Orb.lua`).
 - **Character names have a first and last name with a space** ("Aldrin Holloway"), and may end in `-Realm`.
-- **Bag updates are bundled**: one handler in `Core/Core.lua` (`SK.BagsChanged`, after `SK.BAG_DELAY`) reads the bags once for the orb, the gem, the rows and the delete check. Don't register `BAG_UPDATE` anywhere else. Tests call `T.Bags()` (fire, then flush the delay).
+- **Bag updates are bundled, and the bags are read once per update**: one handler in `Core/Core.lua` (`SK.BagsChanged`, after `SK.BAG_DELAY`) redraws the orb, the gem and the rows and checks a waiting delete. They all count from one reading (`Shards.Snapshot`), which `Shards.Forget` drops on every `BAG_UPDATE` and at the end of combat. Deleting never uses it: it passes `C_Container` to read the bags there and then. Don't register `BAG_UPDATE` anywhere else. Tests call `T.Bags()` (fire, then flush the delay).
+- **`PLAYER_REGEN_DISABLED` fires a moment before `InCombatLockdown()` turns true** (documented for retail; the tests follow it with `T.StartCombat()`). So what is drawn at the start of combat asks `SK.InCombat()`, and that event is the last chance to finish something protected, such as putting down an orb that is being dragged (`SK.FinishMove`). What the game refuses in combat still goes by `InCombatLockdown()`.
+- **`OnDragStop` fires even when nothing moved** (a locked orb, or a drag refused in combat). Only finish a move that `StartMoving` really started.
 - **Spell names can carry a rank in brackets** on older-style clients ("Create Healthstone (Major)"); `Compat.KnownName` accepts that, and the button casts the game's own name. Every spell lists all rank IDs, highest first, and when no listed ID is known the name is looked up in the spellbook (`Compat.SpellIdByName`), because WoW Forever numbers some spells differently. `/sk rows` lists spellbook spells that no row has.
 - **Spell IDs and names are unverified guesses** until checked in game. A button shows only when the spell is known and the game's name for its ID matches the list; use `/sk rows` to see which buttons are hidden and why.
 - **Secure buttons** cannot be created, moved, shown or have their attributes changed in combat. Rows queue such changes until `PLAYER_REGEN_ENABLED`.
-- **Spell buttons use `SecureUnitButtonTemplate` with numbered attributes** (`type1`/`spell1` for the left click, `type2`/`spell2` for the right, `item1` for an item, `helpbutton1 = "spell1"`), set next to the plain `type`/`spell`. Buttons built from the standard `SecureActionButtonTemplate` showed up but did nothing when clicked on WoW Forever (0.2.0 and 0.2.1, Kristofer's test). The Necrosis addon builds its buttons this way (only the template and attribute names are shared, no code), and 0.2.2 confirmed it works. Items are used by ID: `item1 = "item:<id>"`.
+- **Spell buttons use `SecureUnitButtonTemplate` with numbered attributes** (`type1`/`spell1` for the left click, `type2`/`spell2` for the right, `item1` for an item, `helpbutton1 = "spell1"`), set next to the plain `type`/`spell`. The plain ones answer every mouse button without a type of its own, so a right click that should do nothing needs `type2 = "none"` (1.0.1). Buttons built from the standard `SecureActionButtonTemplate` showed up but did nothing when clicked on WoW Forever (0.2.0 and 0.2.1, Kristofer's test). The Necrosis addon builds its buttons this way (only the template and attribute names are shared, no code), and 0.2.2 confirmed it works. Items are used by ID: `item1 = "item:<id>"`.
 - **A release tag must equal the TOC `## Version:`** (`v0.2.1` for `## Version: 0.2.1`). The workflow checks this first and fails otherwise. Merge the version bump before tagging. To redo a tag, delete it (`git push origin --delete vX.Y.Z` and `git tag -d vX.Y.Z`), then tag the merged `main` again.
 
 ## Conventions

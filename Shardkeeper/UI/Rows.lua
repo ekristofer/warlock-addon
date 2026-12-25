@@ -79,9 +79,11 @@ end
 -- Both forms are set: the plain ones (type, spell, item) and the numbered ones for a left click (1) and a
 -- right click (2). On WoW Forever the standard SecureActionButtonTemplate buttons did not cast when clicked
 -- (0.2.0 and 0.2.1, Kristofer's test). A working addon there builds its cast buttons from
--- SecureUnitButtonTemplate with numbered attributes, and that is what is used here. Unverified until
--- 0.2.2 is tried in game. helpbutton1 tells the unit button which attribute a left click uses on a friendly
--- target. Attributes that do not apply are cleared so nothing stale is left when a button changes use.
+-- SecureUnitButtonTemplate with numbered attributes, and that is what is used here (confirmed in game with
+-- 0.2.2). helpbutton1 tells the unit button which attribute a left click uses on a friendly
+-- target. Attributes that do not apply are cleared so nothing stale is left when a button changes use. The plain ones
+-- answer every mouse button that has none of its own, so a right click with nothing to do gets the type "none":
+-- without it, it cast the left click's spell too (before 1.0.1).
 local function setAttrs(b, plan)
     b:SetAttribute("type", plan.type)
     b:SetAttribute("spell", plan.spell)
@@ -93,12 +95,11 @@ local function setAttrs(b, plan)
     b:SetAttribute("macrotext", plan.macrotext)
     b:SetAttribute("macrotext1", plan.macrotext)
     b:SetAttribute("helpbutton1", plan.spell and "spell1" or nil)
-    b:SetAttribute("type2", plan.type2)
+    b:SetAttribute("type2", plan.type2 or "none")
     b:SetAttribute("spell2", plan.spell2)
 end
 
 Rows.TEMPLATE = "SecureUnitButtonTemplate"
-Rows.SetAttrs = setAttrs
 
 -- The secure cast button every spell button is made with, the gem's included: same template, same clicks.
 -- PostClick only notes a Soulstone use (b.soulstoneUse, set with the plan): the click itself stays the game's.
@@ -152,6 +153,7 @@ local function makeButton(parent, name, item)
     b.count:SetPoint("CENTER", b.badge, "CENTER", 0, 0)
     -- A hover tooltip with the spell's name (the buttons carry no text). Only a tooltip: no click handler.
     b:SetScript("OnEnter", function(self)
+        SK.UpdateFade(true)
         if not self.tipName then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(self.tipName)
@@ -190,6 +192,7 @@ local function buildGroup(orb, row)
     Style.RoundHighlight(g, CAT + 2 * CAT_RING)
     g:SetScript("OnClick", function() Rows.ToggleFold(row.key) end)
     g:SetScript("OnEnter", function(self)
+        SK.UpdateFade(true)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(row.title)
         GameTooltip:AddLine(row.hint or "", 0.7, 0.7, 0.7)
@@ -226,13 +229,14 @@ function Rows.ToggleFold(key)
     Rows.Apply()
 end
 
--- Opens every group, or closes them all when any is open (left-click on the orb). Kept per character; the buttons
--- move when combat ends, as with one group.
+-- Opens every group, or closes them all when any is open (left-click on the orb). Only groups you can see count as
+-- open: not one switched off in the settings, nor one with no spells yet (rf.usable, set in layout). Kept per
+-- character; the buttons move when combat ends, as with one group.
 function Rows.ToggleAll()
     if not SK.db then return end
     local anyOpen = false
-    for _, row in ipairs(Spells.ROWS) do
-        if not Rows.IsFolded(row.key) then anyOpen = true end
+    for _, rf in ipairs(rowList) do
+        if rf.usable and not Rows.IsFolded(rf.key) then anyOpen = true end
     end
     SK.db.folded = SK.db.folded or {}
     for _, row in ipairs(Spells.ROWS) do SK.db.folded[row.key] = anyOpen end
@@ -314,6 +318,27 @@ end
 -- divided by the scale. The group buttons are plain frames and may sit anywhere.
 local DISC = 60 -- the orb disc's radius; its centre is (DISC, -DISC) from the orb's top left corner
 
+-- How far up (or, below zero, down) each open row moves from the middle of its group button. centres are the open rows'
+-- heights, top to bottom, and rowHeight is a row's height on screen. Up to 100% nothing moves. Larger rows are taller
+-- than the space between the group buttons, so rows that would overlap are pushed apart by just enough, evenly to both
+-- sides; the group buttons keep their places.
+function Rows.Spread(centres, rowHeight)
+    local shift, first = {}, 1
+    local pushed = 0 -- how far the current run of touching rows is pushed apart in all
+    local function close(last)
+        for i = first, last do shift[i] = shift[i] + pushed / 2 end
+        first, pushed = last + 1, 0
+    end
+    for i, y in ipairs(centres) do
+        local short = i > 1 and rowHeight - (centres[i - 1] - y) or 0 -- how much too close to the row above
+        if short <= 0 and i > 1 then close(i - 1) end
+        if short > 0 then pushed = pushed + short end
+        shift[i] = -pushed
+    end
+    close(#centres)
+    return shift
+end
+
 local function layout()
     local rowsSettings = SK.db.rows
     local left = rowsSettings.open == "left"
@@ -323,6 +348,7 @@ local function layout()
     built:SetPoint("TOPLEFT", SK.orb, "TOPLEFT", 0, 0)
 
     local slot = 0
+    local open = {} -- the rows with buttons to show: { rf, placed, width, cx, cy }
     for _, rf in ipairs(rowList) do
         local folded = Rows.IsFolded(rf.key)
         local visible = rowsSettings.shown[rf.key] ~= false
@@ -353,7 +379,8 @@ local function layout()
         -- The group button: shown when the group is on in settings and has a spell to open.
         local g = rf.cat
         local cx, cy
-        if visible and hasSpell then
+        rf.usable = visible and hasSpell
+        if rf.usable then
             slot = slot + 1
             local spot = SPOTS[slot] or SPOTS[#SPOTS]
             cx, cy = left and -spot[1] or spot[1], spot[2]
@@ -367,26 +394,33 @@ local function layout()
         if #placed == 0 then
             rf:Hide()
         else
-            local rowWidth = x - GAP
-            rf:ClearAllPoints()
-            rf:SetSize(rowWidth, BTN)
-            -- Out beside the group button, on the side away from the orb: its edge is the button's centre, plus the
-            -- button's radius, ring and a gap.
-            local reach = CAT / 2 + CAT_RING + 9
-            local top = -DISC + cy + BTN / 2
-            if left then
-                rf:SetPoint("TOPRIGHT", built, "TOPLEFT", (DISC + cx - reach) / scale, top / scale)
-            else
-                rf:SetPoint("TOPLEFT", built, "TOPLEFT", (DISC + cx + reach) / scale, top / scale)
-            end
-            for _, e in ipairs(placed) do
-                e.b:ClearAllPoints()
-                local at = left and (rowWidth - (e.x + BTN)) or e.x
-                e.b:SetPoint("TOPLEFT", rf, "TOPLEFT", at, 0)
-                e.b:Show()
-            end
-            rf:Show()
+            open[#open + 1] = { rf = rf, placed = placed, width = x - GAP, cx = cx, cy = cy }
         end
+    end
+
+    local centres = {}
+    for i, o in ipairs(open) do centres[i] = o.cy end
+    local shift = Rows.Spread(centres, BTN * scale)
+    for i, o in ipairs(open) do
+        local rf = o.rf
+        rf:ClearAllPoints()
+        rf:SetSize(o.width, BTN)
+        -- Out beside the group button, on the side away from the orb: its edge is the button's centre, plus the
+        -- button's radius, ring and a gap. Its middle is at the button's middle, at every size.
+        local reach = CAT / 2 + CAT_RING + 9
+        local top = -DISC + o.cy + shift[i] + BTN * scale / 2
+        if left then
+            rf:SetPoint("TOPRIGHT", built, "TOPLEFT", (DISC + o.cx - reach) / scale, top / scale)
+        else
+            rf:SetPoint("TOPLEFT", built, "TOPLEFT", (DISC + o.cx + reach) / scale, top / scale)
+        end
+        for _, e in ipairs(o.placed) do
+            e.b:ClearAllPoints()
+            local at = left and (o.width - (e.x + BTN)) or e.x
+            e.b:SetPoint("TOPLEFT", rf, "TOPLEFT", at, 0)
+            e.b:Show()
+        end
+        rf:Show()
     end
     built:SetSize(1, 1)
 end
@@ -514,10 +548,11 @@ end
 
 -- Spells, auras, the pet and cooldowns. Bag updates come through Rows.BagsChanged instead.
 local events = CreateFrame("Frame")
-for _, ev in ipairs({ "SPELLS_CHANGED", "UNIT_AURA", "UNIT_PET", "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN",
-    "SPELL_UPDATE_USABLE" }) do
+for _, ev in ipairs({ "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE" }) do
     events:RegisterEvent(ev)
 end
+SK.RegisterPlayerEvent(events, "UNIT_AURA")
+SK.RegisterPlayerEvent(events, "UNIT_PET")
 local function onEvent(event, unit)
     if not built then return end
     if event == "PLAYER_REGEN_ENABLED" then

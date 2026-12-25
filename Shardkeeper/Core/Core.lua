@@ -9,7 +9,7 @@ _G.Shardkeeper = SK
 -- The addon's icon (the minimap button, the addon list and the addon compartment).
 SK.ICON = "Interface\\AddOns\\Shardkeeper\\Media\\Icon"
 
--- The settings version. Bump it when a saved setting changes meaning, and add a step to SK.Migrate.
+-- The settings version. Bump it when a saved setting changes meaning, and add a step to migrate() below.
 SK.SETTINGS_VERSION = 1
 
 -- Every saved setting and its default. Nested tables are filled in one key at a time, so a saved file from an
@@ -68,6 +68,26 @@ function SK.Safe(where, fn, ...)
     end
 end
 
+-- Whether we are in a fight. PLAYER_REGEN_DISABLED fires a moment before InCombatLockdown() turns true, so what is
+-- drawn at the start of combat (the fade, the Delete button) asks here. What the game refuses in combat (moving or
+-- changing secure buttons) goes by InCombatLockdown() alone: until that is true it is still allowed.
+function SK.InCombat()
+    return SK.fighting == true or InCombatLockdown()
+end
+
+-- Registers a unit event for the player only, so the same event for a whole raid does not reach us.
+function SK.RegisterPlayerEvent(frame, event)
+    if frame.RegisterUnitEvent then frame:RegisterUnitEvent(event, "player") else frame:RegisterEvent(event) end
+end
+
+-- Whether this character is not a warlock: then nothing is built. False when the client does not say.
+function SK.WrongClass()
+    if not UnitClass then return false end
+    local _, class = UnitClass("player")
+    if SK.Compat.Secret(class) or not class then return false end
+    return class ~= "WARLOCK"
+end
+
 -- Says a line in party or raid, when we are in one. Quiet when solo. The game may refuse an addon's chat line (in
 -- combat on WoW Forever): then the line is printed to you instead. Returns true when it was sent.
 function SK.Chat(text)
@@ -97,26 +117,49 @@ end
 -- A list is a table whose first key is 1. Lists are copied from the defaults only when missing.
 local function isList(t) return t[1] ~= nil end
 
+-- A missing setting, or one of the wrong type (a damaged file), gets its default.
 local function fill(db, defaults)
     for key, value in pairs(defaults) do
-        if db[key] == nil then
+        if type(db[key]) ~= type(value) then
             db[key] = copy(value)
-        elseif type(value) == "table" and type(db[key]) == "table" and not isList(value) then
+        elseif type(value) == "table" and not isList(value) then
             fill(db[key], value)
         end
     end
     return db
 end
 
--- Steps from an older settings version to the current one. Nothing to do yet at version 1.
+-- The saved values that have no default, dropped when they are not what we save there.
+local function dropDamaged(db)
+    local pos, stone = db.pos, db.soulstone
+    if pos ~= nil and not (type(pos) == "table" and type(pos.point) == "string" and type(pos.x) == "number"
+        and type(pos.y) == "number") then
+        db.pos = nil
+    end
+    if stone ~= nil and not (type(stone) == "table" and type(stone.startedAt) == "number"
+        and type(stone.target) == "string") then
+        db.soulstone = nil
+    end
+    if type(db.folded) ~= "table" then db.folded = nil end
+    local words = db.summon.keywords
+    for i = #words, 1, -1 do
+        if type(words[i]) ~= "string" then table.remove(words, i) end
+    end
+end
+
+-- Steps from an older settings version to the current one, run before the defaults are filled in, so db.version is
+-- still the version the file was saved with (nil in a new or very old file). Nothing to do yet at version 1.
 local function migrate(db)
     db.version = SK.SETTINGS_VERSION
     return db
 end
 
--- Loads ShardkeeperCharDB (per character), fills in missing settings and brings it to the current version.
+-- Loads ShardkeeperCharDB (per character), brings it to the current version and fills in missing settings.
 function SK.LoadDB()
-    ShardkeeperCharDB = migrate(fill(ShardkeeperCharDB or {}, SK.DEFAULTS))
+    local db = type(ShardkeeperCharDB) == "table" and ShardkeeperCharDB or {}
+    ShardkeeperCharDB = fill(migrate(db), SK.DEFAULTS)
+    dropDamaged(ShardkeeperCharDB)
+    ShardkeeperCharDB.limit = math.max(0, math.min(SK.Settings.LIMIT_MAX, ShardkeeperCharDB.limit))
     SK.db = ShardkeeperCharDB
     return SK.db
 end
@@ -124,6 +167,7 @@ end
 function SK.SetLimit(n)
     SK.db.limit = n
     if SK.Refresh then SK.Refresh() end
+    if SK.RefreshSettings then SK.RefreshSettings() end
 end
 
 -- Puts the orb back at the centre of the screen. The orb holds secure buttons, so in combat this waits for
@@ -205,6 +249,7 @@ end
 SK.BAG_DELAY = 0.1
 function SK.BagsChanged()
     SK.bagTimer = false
+    if SK.Shards then SK.Shards.Forget() end
     if SK.Shards and SK.Shards.IsWaiting() then SK.Shards.Confirm(false) end
     if SK.Soulstone and SK.Soulstone.BagsChanged and SK.Soulstone.BagsChanged() and SK.UpdateGem then SK.UpdateGem() end
     if SK.orb then SK.Refresh() end
@@ -212,6 +257,7 @@ function SK.BagsChanged()
 end
 
 local function bagUpdate()
+    if SK.Shards then SK.Shards.Forget() end -- whoever asks before the timer runs gets the new bags
     if SK.bagTimer then return end
     if C_Timer and C_Timer.After then
         SK.bagTimer = true
@@ -222,18 +268,19 @@ local function bagUpdate()
 end
 
 local events = CreateFrame("Frame")
-SK.frame = events
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("BAG_UPDATE")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
-events:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+SK.RegisterPlayerEvent(events, "UNIT_SPELLCAST_SUCCEEDED")
 events:RegisterEvent("SPELLS_CHANGED")
 local function onEvent(event, arg1, arg3)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         SK.LoadDB()
     elseif event == "PLAYER_LOGIN" then
+        SK.notWarlock = SK.WrongClass()
+        if SK.notWarlock then return end -- another class: no orb, no buttons, no chat lines
         SK.BuildOrb()
         buildRows()
         buildGem()
@@ -246,11 +293,21 @@ local function onEvent(event, arg1, arg3)
         -- arg1 is the unit, arg3 the spell ID: only our own casts count
         if arg1 == "player" and SK.Soulstone and SK.Soulstone.OnCast(arg3) then SK.UpdateGem() end
     elseif event == "PLAYER_REGEN_ENABLED" then
+        SK.fighting = false
+        SK.Shards.Forget() -- what the game hid in combat can be read again
+        if SK.orb then SK.FinishMove() end
         if SK.resetPending then SK.ResetOrb() end
         if SK.shownPending then SK.ApplyShown() end
         if SK.orb then SK.Refresh() end
-    elseif SK.orb and (event == "PLAYER_REGEN_DISABLED" or event == "SPELLS_CHANGED") then
-        SK.Refresh()
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        SK.fighting = true
+        if SK.orb then
+            SK.FinishMove() -- the last moment the game lets the orb be put down
+            SK.Refresh()
+        end
+    elseif event == "SPELLS_CHANGED" then
+        SK.Compat.ForgetSpellBook()
+        if SK.orb then SK.Refresh() end
     end
 end
 events:SetScript("OnEvent", function(_, event, arg1, _, arg3)
@@ -265,6 +322,10 @@ end
 local HELP = "commands: /sk (settings), /sk limit <n>, /sk show, /sk hide, /sk reset, /sk gem <stone or status>, /sk rows, /sk shards, /sk help"
 
 function SK.Slash(msg)
+    if SK.notWarlock then
+        SK.Print("this is a warlock addon, so it does nothing on this character")
+        return
+    end
     local cmd, arg = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = cmd:lower()
     if cmd == "" or cmd == "settings" or cmd == "options" then
@@ -274,12 +335,12 @@ function SK.Slash(msg)
             SK.Print("the settings window is missing. Quit the game completely and start it again: /reload does not read new files.")
         end
     elseif cmd == "limit" then
-        local n = tonumber(arg)
-        if n and n >= 0 and n == math.floor(n) then
+        local n = arg:match("^%d+$") and tonumber(arg)
+        if n and n <= SK.Settings.LIMIT_MAX then
             SK.SetLimit(n)
             SK.Print("loose shard limit is " .. n)
         else
-            SK.Print("usage: /sk limit <whole number, 0 or more>")
+            SK.Print("usage: /sk limit <whole number, 0 to " .. SK.Settings.LIMIT_MAX .. ">")
         end
     elseif cmd == "hide" or cmd == "show" then
         SK.db.shown = (cmd == "show")
@@ -304,7 +365,7 @@ function SK.Slash(msg)
             SK.Print("the gem tracks " .. SK.Stones.Get(SK.Stones.Choice()).title .. ". Choose: " .. SK.Stones.KeyList())
         elseif SK.Stones.Get(key) then
             SK.SetGemStone(key)
-            SK.Print("the gem now tracks " .. SK.Stones.Get(key).title .. ". Left-click creates one.")
+            SK.Print("the gem now tracks " .. SK.Stones.Get(key).title .. ". Left-click uses one, right-click makes one.")
         else
             SK.Print("usage: /sk gem <" .. SK.Stones.KeyList() .. ">")
         end

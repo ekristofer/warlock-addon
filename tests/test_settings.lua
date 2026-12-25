@@ -1,6 +1,6 @@
 -- The settings (0.5): saved defaults filled in per key, the summon keywords and switches, the settings window
 -- and its controls, combat deferral of the row layout, lock and fade of the orb, the delete confirm and warning,
--- the soulstone and summon chat lines, the minimap button and the gem's right-click.
+-- the soulstone and summon chat lines, the minimap button and the orb's right-click.
 
 local S = SK.Settings
 
@@ -22,6 +22,13 @@ end
 local function win()
     SK.OpenSettings()
     return SK.window
+end
+
+-- One known spell in each of the four groups, so every group button is there.
+local function aSpellPerGroup()
+    Mock.spells[28176], Mock.spells[688] = "Fel Armor", "Summon Imp"
+    Mock.spells[6201], Mock.spells[698] = "Create Healthstone", "Ritual of Summoning"
+    Mock.Fire("SPELLS_CHANGED")
 end
 
 -- Saved settings and their defaults
@@ -66,7 +73,7 @@ test("a keyword that is empty, too long, already there or past the limit is refu
     local ok, why = S.Add("   ")
     check(not ok and why:find("type a word"), "empty refused")
     ok, why = S.Add(string.rep("x", 21))
-    check(not ok and why:find("under 20"), "too long refused")
+    check(not ok and why:find("20 characters at most"), "too long refused")
     ok, why = S.Add("123")
     check(not ok and why:find("already"), "duplicate refused")
     S.Add("a1"); S.Add("a2"); S.Add("a3"); S.Add("a4"); S.Add("a5"); S.Add("a6")
@@ -132,6 +139,7 @@ test("right-click on the orb opens and closes the settings", function()
 end)
 
 test("left-click on the orb opens every spell group, and closes them all when any is open", function()
+    aSpellPerGroup()
     SK.db.folded = nil
     SK.Rows.Apply()
     Mock.MouseClick(SK.orb, "LeftButton")
@@ -321,6 +329,7 @@ test("an unlocked orb moves without shift, and not in combat", function()
 end)
 
 test("fade: the orb stays solid while the mouse is over one of its rows", function()
+    aSpellPerGroup()
     SK.db.fade = true
     Mock.mouseOver = SK.Rows.rows[1]
     SK.UpdateFade()
@@ -461,4 +470,73 @@ test("the minimap button is round with the addon's icon, and the addon compartme
     check(SK.window and SK.window:IsShown(), "compartment opens the window")
     Shardkeeper_OnAddonCompartmentClick()
     check(not SK.window:IsShown(), "and closes it")
+end)
+
+-- 1.0.1
+
+test("a keyword counts letters, not bytes, and its capitals match", function()
+    check(S.Add("\208\191\209\128\208\184\208\183\209\139\208\178\208\176\209\130\208\181\208\187\209\140"), "11 Cyrillic letters fit")
+    check(S.Add("h\195\164mta mig"), "added")
+    say("H\195\132MTA MIG", "Ann X")
+    eq(#SK.Queue.Entries(), 1, "in capitals too")
+    eq(S.Lower("\195\133\195\132\195\150 \195\151"), "\195\165\195\164\195\182 \195\151", "the multiplication sign is no letter")
+    eq(S.Lower("\208\159\208\160\208\129"), "\208\191\209\128\209\145", "Cyrillic capitals")
+end)
+
+test("a damaged setting gets its default back, and the rest is kept", function()
+    ShardkeeperCharDB = { limit = "abc", ring = "x", fade = true, pos = { point = 5 }, soulstone = "gone",
+        folded = 3, summon = { keywords = { "sum", 7 } } }
+    Mock.Fire("ADDON_LOADED", "Shardkeeper")
+    eq(SK.db.limit, 10)
+    eq(SK.db.ring.goal, 10)
+    eq(SK.db.fade, true, "kept")
+    eq(SK.db.pos, nil)
+    eq(SK.db.soulstone, nil)
+    eq(SK.db.folded, nil)
+    eq(#SK.db.summon.keywords, 1)
+    SK.Refresh()
+    ShardkeeperCharDB = "broken"
+    Mock.Fire("ADDON_LOADED", "Shardkeeper")
+    eq(SK.db.limit, 10, "a file that is no table at all")
+end)
+
+test("a limit over 999, saved by 1.0.0, comes down to 999", function()
+    ShardkeeperCharDB = { limit = 5000 }
+    Mock.Fire("ADDON_LOADED", "Shardkeeper")
+    eq(SK.db.limit, 999)
+end)
+
+test("fade: solid from the first moment of combat, faint again after it", function()
+    SK.db.fade = true
+    SK.Refresh()
+    eq(SK.orb:GetAlpha(), 0.35)
+    T.StartCombat()
+    eq(SK.orb:GetAlpha(), 1)
+    T.EndCombat()
+    eq(SK.orb:GetAlpha(), 0.35)
+end)
+
+test("fade: the group buttons, spell buttons and the gem wake the orb, and it fades again after them", function()
+    aSpellPerGroup()
+    SK.db.fade = true
+    local rf = SK.Rows.rows[2]
+    for name, f in pairs({ group = rf.cat, spell = rf.buttons[1], gem = SK.gem, delete = SK.orb.delete }) do
+        Mock.mouseOver = nil
+        SK.UpdateFade()
+        eq(SK.orb:GetAlpha(), 0.35, name .. ": faint before")
+        f.scripts.OnEnter(f)
+        eq(SK.orb:GetAlpha(), 1, name .. ": solid under the mouse")
+        if f.scripts.OnLeave then f.scripts.OnLeave(f) end
+        Mock.Flush(1)
+        eq(SK.orb:GetAlpha(), 0.35, name .. ": faint after")
+    end
+end)
+
+test("fade: a closed row that lies under the mouse does not keep the orb solid", function()
+    aSpellPerGroup()
+    SK.db.fade = true
+    SK.Rows.ToggleFold("demons")
+    Mock.mouseOver = SK.Rows.rows[2]
+    SK.UpdateFade()
+    eq(SK.orb:GetAlpha(), 0.35)
 end)

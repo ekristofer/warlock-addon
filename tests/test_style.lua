@@ -125,9 +125,7 @@ end)
 test("a spell button shows a count badge only when it has a count", function()
     for _, rf in ipairs(SK.Rows.rows) do
         for _, b in ipairs(rf.buttons) do
-            if b.item.healthstone then
-                check(not b.badge:IsShown(), "no badge without a Healthstone")
-            end
+            check(not b.badge:IsShown(), "no badge with empty bags")
         end
     end
 end)
@@ -209,7 +207,9 @@ groupTest("the group buttons sit outside the orb's edge and never cover the coun
     closeAll()
     for _, rf in ipairs(SK.Rows.rows) do
         local _, _, _, x, y = rf.cat:GetPoint()
-        -- the disc has radius 60 and the button with its ring about 18: no overlap needs a distance over 78
+        -- measured from the disc's centre, 60 px in from the orb's top left corner. The disc has radius 60 and the
+        -- button with its ring about 18: no overlap needs a distance over 78
+        x, y = x - 60, y + 60
         check(math.sqrt(x * x + y * y) >= 78, rf.key .. " is clear of the disc")
     end
 end)

@@ -2,12 +2,12 @@
 -- Frames and textures keep their state in plain fields (text, colour, shown, enabled, points, scripts).
 -- Bags are plain tables set by the tests; the cursor is one stack, as in the game.
 
--- The game runs Lua 5.1 (global unpack); the tests run Lua 5.4 (table.unpack).
+-- The game runs Lua 5.1 (global unpack); the tests run a newer one (table.unpack).
 unpack = unpack or table.unpack
 
 Mock = {
     frames = {}, prints = {}, bags = {}, cursor = nil, inCombat = false, deleted = 0, timers = {}, now = 0,
-    protectedWrites = 0, spells = {}, auras = {}, pet = nil, items = {},
+    protectedWrites = 0, spells = {}, auras = {}, pet = nil,
     group = nil, raid = false, near = {},
     sent = {},          -- chat lines sent with SendChatMessage: { text, channel }
     shift = false,      -- IsShiftKeyDown()
@@ -49,7 +49,9 @@ SlashCmdList = {}
 function time() return Mock.now end
 -- Group: Mock.group = { {name=, token=}, ... } in order (party1.. or raid1..), nil when solo; Mock.raid
 -- makes it a raid. Mock.near[unit] = true puts that unit in interaction range. Mock.playerName is us.
+-- A member's realm = "Alpha" is another realm than ours: the game gives it as UnitName's second value.
 Mock.playerName = "Ada Lovelace"
+SLASH_TARGET_EXACT1 = "/targetexact"
 RAID_CLASS_COLORS = {
     PALADIN = { r = 0.96, g = 0.55, b = 0.73 },
     MAGE = { r = 0.41, g = 0.8, b = 0.94 },
@@ -63,14 +65,17 @@ function UnitName(unit)
     if unit == "target" then return Mock.targetName end
     if unit == "player" then return Mock.playerName end
     local m = groupMember(unit)
-    if m then return m.name end
+    if m then return m.name, m.realm end
 end
 function UnitClass(unit)
+    if unit == "player" then return Mock.playerClass, Mock.playerClass end
     local m = groupMember(unit)
     if m then return m.token, m.token end
 end
 function IsInRaid() return Mock.raid == true end
 function IsInGroup() return Mock.group ~= nil end
+-- Everyone in the group: a party's list leaves us out, a raid's does not.
+function GetNumGroupMembers() return Mock.group and (Mock.groupSize or #Mock.group + (Mock.raid and 0 or 1)) or 0 end
 function CheckInteractDistance(unit, index) return Mock.near[unit] == true end
 
 ---------------------------------------------------------------------------
@@ -164,15 +169,17 @@ end
 function Obj:SetScript(ev, fn) self.scripts[ev] = fn end
 function Obj:GetScript(ev) return self.scripts[ev] end
 function Obj:RegisterEvent(ev) self.events[ev] = true end
+function Obj:RegisterUnitEvent(ev, unit) self.events[ev] = unit end -- only for that unit (see Mock.Fire)
 function Obj:UnregisterEvent(ev) self.events[ev] = nil end
 function Obj:RegisterForDrag() end
 function Obj:SetMovable(v) self.movable = v and true or false end
 function Obj:IsMovable() return self.movable end
-function Obj:SetClampedToScreen() end
+function Obj:SetClampedToScreen(v) self.clamped = v and true or false end
+function Obj:SetHitRectInsets(l, r, t, b) self.hit = { l, r, t, b } end
 function Obj:EnableMouse(on) self.mouse = (on ~= false) end
 function Obj:IsMouseEnabled() return self.mouse == true end
 function Obj:StartMoving() guard(self) self.moving = true end
-function Obj:StopMovingOrSizing() end
+function Obj:StopMovingOrSizing() guard(self) self.moving = false end
 function Obj:SetChecked(v) self.checked = v and true or false end
 function Obj:GetChecked() return self.checked == true end
 function Obj:SetAlpha(a) self.alpha = a end
@@ -188,8 +195,6 @@ function Obj:Enable() self.enabled = true end
 function Obj:Disable() self.enabled = false end
 function Obj:IsEnabled() return self.enabled end
 -- Look-only calls the addon's drawing helpers make (UI/Style.lua). The mock keeps what a test might check.
-function Obj:SetAlpha(a) self.alpha = a end
-function Obj:GetAlpha() return self.alpha or 1 end
 function Obj:SetTexCoord(...) self.texcoord = { ... } end
 function Obj:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
 function Obj:SetJustifyH() end
@@ -282,7 +287,8 @@ function Mock.Fire(event, ...)
     end
     for _, f in ipairs({ unpack(Mock.frames) }) do
         local fn = f.scripts.OnEvent
-        if fn and f.events[event] then fn(f, event, unpack(args, 1, args.n)) end
+        local want = f.events[event] -- true, or the one unit the event is wanted for
+        if fn and want and (want == true or want == args[1]) then fn(f, event, unpack(args, 1, args.n)) end
     end
 end
 
@@ -310,15 +316,24 @@ end
 function Mock.MouseDrag(f, point, relTo, relPoint, x, y)
     if f.scripts.OnMouseDown then f.scripts.OnMouseDown(f, "LeftButton") end
     if f.scripts.OnDragStart then f.scripts.OnDragStart(f, "LeftButton") end
-    Mock.Drag(f, point, relTo, relPoint, x, y)
+    Mock.Drop(f, point, relTo, relPoint, x, y)
     if f.scripts.OnMouseUp then f.scripts.OnMouseUp(f, "LeftButton") end
 end
 
--- A drag that ends with the frame at the given point.
-function Mock.Drag(f, point, relTo, relPoint, x, y)
-    f.points = { { point, relTo, relPoint, x, y } }
-    local fn = f.scripts.OnDragStop
-    if fn then fn(f) end
+-- The end of a drag: the frame is at the given point only when it was really moving (StartMoving). The game sends
+-- OnDragStop either way.
+function Mock.Drop(f, point, relTo, relPoint, x, y)
+    if f.moving then f.points = { { point, relTo, relPoint, x, y } } end
+    if f.scripts.OnDragStop then f.scripts.OnDragStop(f) end
+end
+
+-- A whole drag with shift held (so a locked orb moves too), ending with the frame at the given point.
+function Mock.Drag(f, ...)
+    local shift = Mock.shift
+    Mock.shift = true
+    if f.scripts.OnDragStart then f.scripts.OnDragStart(f, "LeftButton") end
+    Mock.shift = shift
+    Mock.Drop(f, ...)
 end
 
 ---------------------------------------------------------------------------
@@ -341,6 +356,7 @@ function Mock.SetBag(bag, family, numSlots, items)
         slots[i] = { itemID = it[1], stackCount = it[2] }
     end
     Mock.bags[bag] = { family = family, numSlots = numSlots, items = slots }
+    if Mock.onBags then Mock.onBags() end -- set in testlib.lua: the addon then reads the bags again
 end
 
 -- Clears the world between tests. Frames are kept: the addon's event frame must keep listening.
@@ -364,9 +380,9 @@ function Mock.Reset()
     Mock.health = { 4000, 4000 } -- the player's health and mana, { current, most }: the current value is always secret
     Mock.mana = { 3000, 5000 }
     Mock.spellPower = { [2] = 100, [3] = 150, [4] = 100, [5] = 100, [6] = 300, [7] = 100 } -- per school
-    Mock.items = {}    -- item ID -> count in the bags, for items the rows use
     Mock.group, Mock.raid, Mock.near = nil, false, {}  -- the summon queue: party or raid, and who is in range
-    Mock.playerName = "Ada Lovelace"
+    Mock.groupSize = nil -- the group's size when it is not simply everyone in Mock.group (members still loading)
+    Mock.playerName, Mock.playerClass = "Ada Lovelace", "WARLOCK"
     Mock.sent = {}
     Mock.itemNames = {}
     Mock.unusable = {}  -- spell ID -> true when the spell lacks a reagent or mana (C_Spell.IsSpellUsable says no)
@@ -378,7 +394,7 @@ function Mock.Reset()
 end
 
 ---------------------------------------------------------------------------
--- Spells, auras, pet and item counts (the rows read these)
+-- Spells, auras and the pet (the rows read these)
 ---------------------------------------------------------------------------
 function UnitExists(unit)
     if unit == "target" then return Mock.targetName ~= nil end
@@ -399,7 +415,7 @@ function UnitCreatureFamily(unit) if unit == "pet" then return Mock.Maybe(Mock.p
 -- the namespaced one (C_Spell and friends) and lacks GetSpellInfo; an older client has the global one.
 -- Every test starts with the modern shape (Mock.Reset); a test can switch.
 local function clearApi()
-    IsSpellKnown, IsPlayerSpell, GetSpellInfo, GetSpellTexture, UnitBuff, GetItemCount = nil, nil, nil, nil, nil, nil
+    IsSpellKnown, IsPlayerSpell, GetSpellInfo, GetSpellTexture, UnitBuff = nil, nil, nil, nil, nil
     C_Spell, C_SpellBook, C_UnitAuras, C_Item = nil, nil, nil, nil
 end
 
@@ -445,7 +461,6 @@ function Mock.UseModernApi()
         end,
     }
     C_Item = {
-        GetItemCount = function(id) return Mock.items[id] or 0 end,
         GetItemNameByID = function(id) return Mock.itemNames[id] end,
     }
 end
@@ -456,7 +471,6 @@ function Mock.UseOldApi()
     GetSpellInfo = function(id) return Mock.spells[id] end
     GetSpellTexture = function(id) return "spell-" .. tostring(id) end
     UnitBuff = function(unit, i) if unit == "player" then return Mock.auras[i] end end
-    GetItemCount = function(id) return Mock.items[id] or 0 end
 end
 
 -- A client with none of the spell, buff or item functions.

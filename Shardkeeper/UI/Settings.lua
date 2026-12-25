@@ -119,7 +119,7 @@ local function stepper(parent, x, y, get, set, lo, hi)
     return minus, plus, value
 end
 
--- The panel: a dark fill, a gold border, and a header bar with the title, the version and a close button. Dragging
+-- The panel: a dark fill, a gold border, and a header bar with the title and a close button. Dragging
 -- the header moves the window.
 local function frame()
     local Style, C = SK.Style, SK.Style.C
@@ -191,7 +191,7 @@ local function build()
     text(f, "Most loose shards to keep", L, y - 4)
     c.limitMinus, c.limitPlus, c.limitValue = stepper(f, R - 92, y,
         function() return SK.db.limit end,
-        function(n) SK.db.limit = n end, 0, 999)
+        function(n) SK.db.limit = n end, 0, S.LIMIT_MAX)
     y = y - 26
     text(f, "Shards in a soul bag don't count and are never deleted.", L, y, "GameFontDisableSmall"); y = y - 20
     c.deleteButton = check(f, "Show a Delete button when I'm over the limit", L, y,

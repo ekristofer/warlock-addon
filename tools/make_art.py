@@ -25,11 +25,6 @@ def hexc(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def finish(img, size):
-    """Shapes are returned at the large size; save() makes each mip level straight from it."""
-    return img
-
-
 def level(img, w, h, colour):
     """`img` scaled to w by h. A white (tinted) shape keeps white everywhere and only its alpha is scaled."""
     if colour is None:
@@ -73,7 +68,7 @@ def circle(size):
     W = size * SS
     img = Image.new("RGBA", (W, W), (255, 255, 255, 0))
     ImageDraw.Draw(img).ellipse((SS, SS, W - 1 - SS, W - 1 - SS), fill=(255, 255, 255, 255))
-    return finish(img, size)
+    return img
 
 
 def ring(size, inner, half=False):
@@ -90,7 +85,7 @@ def ring(size, inner, half=False):
         # One texel past the centre line: each half is clipped exactly there, and an edge on that very line would
         # leave a thin notch where the two meet.
         d.rectangle((0, 0, W // 2 - 1 - SS, W), fill=(255, 255, 255, 0))
-    return finish(img, size)
+    return img
 
 
 def core(size):
@@ -113,7 +108,7 @@ def core(size):
             else:
                 a, b, u = mid, dark, min(1, (t - 0.6) / 0.4)
             px[x, y] = tuple(int(a[i] + (b[i] - a[i]) * u) for i in range(3)) + (255,)
-    return finish(img, size)
+    return img
 
 
 def glow(size):
@@ -187,7 +182,7 @@ def symbol(lines, size, width=2.0):
         d.line(pts, fill=(255, 255, 255, 255), width=int(round(w)), joint="curve")
         for x, y in pts:  # round caps and joins
             d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=(255, 255, 255, 255))
-    return finish(img, size)
+    return img
 
 
 def main():
@@ -199,7 +194,6 @@ def main():
     save(core(256), "Core", 256, hexc("140b20"))
     # The inner gauge (health, mana): a thinner band, drawn 94 across in the orb, from 43 to 47.
     save(ring(256, 43 / 47), "Thin", 256)
-    save(ring(256, 43 / 47, half=True), "ThinHalf", 256)
     save(tick(16, 64), "Tick", (16, 64))
     save(glow(128), "Glow", 128)
     save(symbol(shield(), 64), "Shield", 64)

@@ -6,7 +6,7 @@ Shardkeeper follows the same basic setup as Telegnome (ekristofer/telegnome-addo
 
 - Client: **WoW Forever**, Interface **16001** (confirmed by Kristofer, 2026-12-20). Telegnome's TOC uses the same number.
 - Earlier builds guessed 20505 (TBC Classic); that was wrong.
-- The tests run on Lua 5.4 while the game runs Lua 5.1, so a few game limits don't show up in tests.
+- The tests run on a newer Lua (5.4 or later) while the game runs Lua 5.1, so a few game limits don't show up in tests.
 - Installing a build: delete the old `Shardkeeper` folder, copy the new one into `_forever_/Interface/AddOns/` and restart the game (or log out to the character screen). `/reload` does not read new or removed files, so it is only enough for edits inside existing files.
 - `GetSpellInfo` is nil on this client. Spell, buff and item lookups go through `Shardkeeper/Core/Compat.lua`. The full list of what we learned in game is in `CLAUDE.md` under "WoW Forever client notes".
 
@@ -35,8 +35,8 @@ Shardkeeper/          the addon itself: the only folder that ships
   Shardkeeper.toc
   Core/               data, events, slash command
   UI/                 frames and widgets
-  Features/           larger features (Telegnome uses this; add when needed)
-  Media/              .tga textures (Telegnome uses this; add when needed)
+  Features/           larger features (the summon queue)
+  Media/              .blp textures and fonts (drawn by tools/make_art.py)
 tests/                automated tests, never shipped
 docs/                 notes and outline, never shipped
 CHANGELOG.md          full changelog
@@ -45,7 +45,7 @@ README.md, LICENSE    front page and MIT licence, as in Telegnome
 .github/workflows/release.yml
 ```
 
-`.gitattributes` (same as Telegnome's) keeps text files (`.lua`, `.toc`, `.md`, `.yml`, `.xml`) on LF line endings and marks `.tga` and `.png` as binary.
+`.gitattributes` (same as Telegnome's) keeps text files (`.lua`, `.toc`, `.md`, `.yml`, `.xml`) on LF line endings and marks `.tga`, `.blp`, `.ttf` and `.png` as binary.
 
 ## Tests
 
@@ -77,12 +77,12 @@ Development
 
 ## Releases
 
-Telegnome publishes with `.github/workflows/release.yml`:
+Shardkeeper publishes with `.github/workflows/release.yml`, as Telegnome does:
 
 - Triggered by pushing a tag `vX.Y.Z` (or `vX.Y.Z-beta1` for a test version).
 - It first checks that the tag equals `v` + the TOC's `## Version:` and fails if not.
-- It zips only the addon folder (`zip -r Telegnome-<tag>.zip Telegnome -x '*.DS_Store'`), so `tests/` and `docs/` never ship.
+- It zips only the addon folder (`zip -r Shardkeeper-<tag>.zip Shardkeeper -x '*.DS_Store'`), so `tests/` and `docs/` never ship.
 - `softprops/action-gh-release@v2` attaches the zip to a GitHub release with generated notes. A tag with a hyphen is published as a pre-release.
 - Needs `permissions: contents: write`.
 
-To release: set `## Version:` in the TOC, add the changelog entry, commit, then tag and push (`git tag v0.1.0 && git push origin v0.1.0`). Shardkeeper's own release workflow is being added separately.
+To release: set `## Version:` in the TOC, add the changelog entry, commit, then tag and push (`git tag v0.1.0 && git push origin v0.1.0`).

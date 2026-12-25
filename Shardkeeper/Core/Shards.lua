@@ -62,23 +62,54 @@ function Shards.IsBagged(bag, family)
     return bag == Shards.REAGENT_BAG or Shards.IsSoulBag(family)
 end
 
--- The one bag walk every count uses (shards, stones, the ring's room): calls fn(bag, slot, info, itemID, bagged)
--- for every filled slot of every bag in Shards.Bags(), where bagged says shards there are safe (soul bag or reagent
--- bag). onBag(bag, numSlots, family), when given, runs once per bag before its slots.
-function Shards.Walk(fn, api, onBag)
-    api = api or C_Container
+-- Reads every bag in Shards.Bags(): a list of { bag, numSlots, family, bagged, items }, where bagged says shards there
+-- are safe (soul bag or reagent bag) and items lists the filled slots as { slot, info, id }.
+local function read(api)
+    local bags = {}
     for _, bag in ipairs(Shards.Bags()) do
-        -- A size or bag type the game hides (secret) counts as an empty bag and no soul bag.
+        -- A size the game hides (secret) counts as an empty bag. A hidden bag type counts as a soul bag: when we can't
+        -- tell, the shards there are not ours to delete.
         local numSlots = api.GetContainerNumSlots(bag)
         if SK.Compat.Secret(numSlots) or type(numSlots) ~= "number" then numSlots = 0 end
         local _, family = api.GetContainerNumFreeSlots(bag)
-        if SK.Compat.Secret(family) then family = nil end
-        if onBag then onBag(bag, numSlots, family) end
-        local bagged = Shards.IsBagged(bag, family)
+        local hidden = SK.Compat.Secret(family)
+        if hidden then family = nil end
+        local b = { bag = bag, numSlots = numSlots, family = family, bagged = hidden or Shards.IsBagged(bag, family), items = {} }
         for slot = 1, numSlots do
             local info = api.GetContainerItemInfo(bag, slot)
-            if info then fn(bag, slot, info, Shards.ItemId(info), bagged) end
+            if info then b.items[#b.items + 1] = { slot = slot, info = info, id = Shards.ItemId(info) } end
         end
+        bags[#bags + 1] = b
+    end
+    return bags
+end
+
+-- The bags as last read. The counts for the orb, the gem and the buttons all come from this one reading, until a bag
+-- update (or the end of combat) makes it out of date (Shards.Forget, called in Core/Core.lua).
+local snapshot
+function Shards.Forget()
+    snapshot = nil
+end
+
+function Shards.Snapshot()
+    snapshot = snapshot or read(C_Container)
+    return snapshot
+end
+
+-- The one bag walk every count uses (shards, stones, the ring's room): calls fn(bag, slot, info, itemID, bagged) for
+-- every filled slot. onBag(bag, numSlots, family), when given, runs once per bag before its slots. With api the bags
+-- are read again there and then (deleting does this: it never trusts an older reading).
+function Shards.Walk(fn, api, onBag)
+    local bags
+    if api then
+        bags = read(api)
+        if api == C_Container then snapshot = bags end
+    else
+        bags = Shards.Snapshot()
+    end
+    for _, b in ipairs(bags) do
+        if onBag then onBag(b.bag, b.numSlots, b.family) end
+        for _, it in ipairs(b.items) do fn(b.bag, it.slot, it.info, it.id, b.bagged) end
     end
 end
 
@@ -139,8 +170,9 @@ function Shards.IsWaiting()
 end
 
 -- Picks up one loose shard and deletes it. Returns true when the delete was sent (not yet confirmed); otherwise
--- false and a reason: "combat", "cursor", "waiting", "none" or "pickup". onResult(confirmed, scan) runs once,
--- when the bags show the shard gone (true) or after CONFIRM_SECS without that (false).
+-- false and a reason: "combat", "cursor", "waiting", "none", "pickup" or "wrong" (something other than a shard came up:
+-- it is put back). onResult(confirmed, scan) runs once, when the bags show the shard gone (true) or after CONFIRM_SECS
+-- without that (false).
 function Shards.DeleteOne(onResult, api)
     api = api or C_Container
     if InCombatLockdown() then return false, "combat" end
@@ -159,9 +191,18 @@ function Shards.DeleteOne(onResult, api)
     else
         api.SplitContainerItem(target.bag, target.slot, 1)
     end
-    if not GetCursorInfo() then return false, "pickup" end
+    -- A delete can't be undone, so it only happens when the cursor is known to hold a soul shard.
+    local kind, id = GetCursorInfo()
+    local hidden = SK.Compat.Secret(kind) or SK.Compat.Secret(id)
+    if not hidden and not kind then return false, "pickup" end
+    if hidden or kind ~= "item" or not Shards.IsShard(id) then
+        ClearCursor()
+        Shards.Forget()
+        return false, "wrong"
+    end
     DeleteCursorItem()
     ClearCursor()
+    Shards.Forget()
 
     local token = {}
     waiting = { loose = before.loose, token = token, onResult = onResult, api = api }

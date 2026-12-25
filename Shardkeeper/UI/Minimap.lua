@@ -50,5 +50,6 @@ end
 
 -- The addon compartment (the addons button by the minimap), named in the TOC. Opens or closes the settings.
 function Shardkeeper_OnAddonCompartmentClick()
+    if SK.notWarlock then return SK.Slash("") end -- says why nothing opens
     if SK.ToggleSettings then SK.ToggleSettings() end
 end
